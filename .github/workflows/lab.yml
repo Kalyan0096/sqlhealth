@@ -1,0 +1,58 @@
+name: M3 lab run
+
+# Runs the full test lab on a GitHub-hosted runner: SQL Server 2022 + WideWorldImporters,
+# baseline workload, fault injection, checks. Results are committed to results/<run_id>/.
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_minutes:
+        description: "Healthy workload before faults"
+        default: "20"
+      fault_minutes:
+        description: "Workload after faults are injected"
+        default: "10"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lab
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run lab
+        working-directory: lab
+        env:
+          BASELINE_MINUTES: ${{ inputs.baseline_minutes }}
+          FAULT_MINUTES: ${{ inputs.fault_minutes }}
+        run: |
+          chmod +x *.sh
+          ./ci_run.sh
+
+      - name: Job summary
+        if: always()
+        run: |
+          for f in lab/results/*.txt; do
+            [ -f "$f" ] || continue
+            echo "### $(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            head -c 60000 "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Commit results
+        if: always()
+        run: |
+          mkdir -p results/${{ github.run_id }}
+          cp lab/results/*.txt results/${{ github.run_id }}/ 2>/dev/null || true
+          git config user.name "lab-bot"
+          git config user.email "lab-bot@users.noreply.github.com"
+          git add results
+          git commit -m "Lab results for run ${{ github.run_id }}" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
