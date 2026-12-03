@@ -1,7 +1,7 @@
 # M3: Test lab
 
 ## Free option: GitHub Actions (no VM needed)
-Push this repo to GitHub, then go to **Actions → M3 lab run → Run workflow**. The run takes about 45 minutes. It starts SQL Server, builds the baseline, injects the faults and runs the checks. Results are committed to `results/<run_id>/` and shown on the run's summary page. `ci_run.sh` is the script it runs.
+Push this repo to GitHub, then go to **Actions → Lab run (M3 lab + M4 collector) → Run workflow**. The run takes about 35 minutes. It starts SQL Server, creates the read-only `shi_collector` login, builds the baseline while the collector snapshots every 60 s, injects the faults and runs the checks. Results, including the collector's `repository.sqlite`, are committed to `results/<run_id>/` and shown on the run's summary page. `ci_run.sh` is the script it runs. See `collector/README.md` for the M4 "done when" list.
 
 The VM steps below are only needed if you want a lab that stays up between runs.
 

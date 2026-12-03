@@ -1,7 +1,8 @@
-name: M3 lab run
+name: Lab run (M3 lab + M4 collector)
 
 # Runs the full test lab on a GitHub-hosted runner: SQL Server 2022 + WideWorldImporters,
-# baseline workload, fault injection, checks. Results are committed to results/<run_id>/.
+# baseline workload, fault injection, checks, and the M4 read-only collector writing to a
+# SQLite repository. Results (including repository.sqlite) are committed to results/<run_id>/.
 on:
   workflow_dispatch:
     inputs:
@@ -26,11 +27,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collector dependencies + offline tests
+        run: |
+          pip install -r collector/requirements.txt pytest
+          python -m pytest collector/tests -q
+
       - name: Run lab
         working-directory: lab
         env:
           BASELINE_MINUTES: ${{ inputs.baseline_minutes }}
           FAULT_MINUTES: ${{ inputs.fault_minutes }}
+          PYTHON: python
         run: |
           chmod +x *.sh
           ./ci_run.sh
@@ -51,8 +62,10 @@ jobs:
         run: |
           mkdir -p results/${{ github.run_id }}
           cp lab/results/*.txt results/${{ github.run_id }}/ 2>/dev/null || true
+          cp lab/results/repository.sqlite results/${{ github.run_id }}/ 2>/dev/null || true
           git config user.name "lab-bot"
           git config user.email "lab-bot@users.noreply.github.com"
           git add results
+          git add -f results/${{ github.run_id }}/repository.sqlite 2>/dev/null || true
           git commit -m "Lab results for run ${{ github.run_id }}" || exit 0
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Full M3 lab run, start to finish. Used by GitHub Actions; also works on a VM.
+# Full lab run (M3 lab + M4 collector), start to finish. Used by GitHub Actions; also works on a VM.
 #   BASELINE_MINUTES=20 FAULT_MINUTES=10 ./ci_run.sh
 set -uo pipefail
 BASELINE=${BASELINE_MINUTES:-20}
 FAULT=${FAULT_MINUTES:-10}
+PY=${PYTHON:-python3}
+REPO_DB="$PWD/results/repository.sqlite"
+STOP_FILE=/tmp/shi_collector_stop
 mkdir -p results logs
+rm -f "$STOP_FILE"
 step() { echo; echo "=== $(date -u +%H:%M:%S) $*"; }
 
 step "1. SQL Server + WideWorldImporters"
@@ -14,8 +18,18 @@ step "2. Configure, lab schema, fault log"
 { ./run_sql.sh sql/01_configure.sql && ./run_sql.sh sql/02_lab_schema.sql && ./run_sql.sh sql/03_fault_log.sql; } \
   2>&1 | tee results/01_schema.txt || exit 1
 
-step "3. Workload for $((BASELINE + FAULT)) min (baseline $BASELINE, faults $FAULT)"
+step "2b. M4: read-only collector login + permission probe"
+./create_collector_login.sh 2>&1 | tee results/01b_collector_login.txt || exit 1
+source "$HOME/.sqllab.env"
+export SHI_SERVER=127.0.0.1 SHI_PORT=1433 SHI_USER=shi_collector SHI_PASSWORD="$COLLECTOR_PASSWORD" \
+       SHI_DATABASES=WideWorldImporters
+(cd .. && $PY -m collector.snapshot probe --report lab/results/06_collector_probe.txt) || echo "!! collector probe reported problems"
+
+step "3. Workload for $((BASELINE + FAULT)) min (baseline $BASELINE, faults $FAULT) + collector every 60 s"
 ./workload.sh 4 $((BASELINE + FAULT))
+(cd .. && exec $PY -m collector.snapshot loop --repo "$REPO_DB" --label lab --every 60 \
+   --max-minutes $((BASELINE + FAULT + 20)) --stop-file "$STOP_FILE") > logs/collector.log 2>&1 &
+COLLECTOR_PID=$!
 sleep $((BASELINE * 60))
 
 step "4. Check before faults"
@@ -33,5 +47,19 @@ for i in $(seq 1 30); do pgrep -f "usp_RunWorkload|f4_blocking" >/dev/null || br
 step "7. Check after faults"
 ./run_sql.sh sql/m3_check.sql > results/04_check_after_faults.txt 2>&1
 cat results/04_check_after_faults.txt
-tail -n 3 logs/*.log > results/05_session_logs.txt 2>&1
+tail -n 3 logs/workload_*.log logs/f4_blocking.log > results/05_session_logs.txt 2>&1
+
+step "8. M4: final snapshot, ground truth, collector report"
+sleep 60                       # let one more snapshot pick up the last Query Store flush
+touch "$STOP_FILE"; wait "$COLLECTOR_PID"
+(cd .. && $PY -m collector.snapshot once --repo "$REPO_DB" --label final) >> logs/collector.log 2>&1
+docker exec -i sqllab /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C \
+  -d WideWorldImporters -h -1 -W -s '|' \
+  -Q "SET NOCOUNT ON; SELECT fault, action, CONVERT(varchar(19), at_utc, 120) FROM Lab.FaultLog ORDER BY id" \
+  > logs/faultlog.txt 2>&1
+(cd .. && $PY -m collector.snapshot import-faults --repo "$REPO_DB" --file lab/logs/faultlog.txt)
+(cd .. && $PY -m collector.report "$REPO_DB") > results/07_collector_report.txt 2>&1
+cat results/07_collector_report.txt
+cp logs/collector.log results/08_collector_log.txt
+ls -la "$REPO_DB"
 echo "done"

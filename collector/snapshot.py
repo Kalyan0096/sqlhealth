@@ -1,0 +1,248 @@
+"""SQL Health Intelligence collector (M4).
+
+    python -m collector.snapshot probe   --report results/06_collector_probe.txt
+    python -m collector.snapshot once    --repo repository.sqlite [--label before_faults]
+    python -m collector.snapshot loop    --repo repository.sqlite --every 60 --stop-file /tmp/stop
+    python -m collector.snapshot import-faults --repo repository.sqlite --file faults.txt
+
+Connection comes from the environment, never from the command line:
+    SHI_SERVER (127.0.0.1)  SHI_PORT (1433)  SHI_USER (shi_collector)  SHI_PASSWORD
+    SHI_DATABASES (comma-separated; default WideWorldImporters)
+"""
+import argparse
+import datetime as dt
+import os
+import sys
+import time
+from pathlib import Path
+
+from . import manifest
+from .privacy import TRANSFORMS
+from .repository import Repository, to_sqlite
+
+VERSION = "0.4.0"
+SINCE_OVERLAP = dt.timedelta(minutes=20)   # re-read the last few Query Store intervals
+EPOCH = "1900-01-01 00:00:00"
+
+
+class PrivilegeError(RuntimeError):
+    pass
+
+
+def connect(database):
+    import pymssql
+    pw = os.environ.get("SHI_PASSWORD")
+    if not pw:
+        sys.exit("SHI_PASSWORD is not set")
+    conn = pymssql.connect(
+        server=os.environ.get("SHI_SERVER", "127.0.0.1"), port=os.environ.get("SHI_PORT", "1433"),
+        user=os.environ.get("SHI_USER", "shi_collector"), password=pw, database=database,
+        appname="sql-health-intelligence-collector", login_timeout=15, timeout=120,
+        tds_version="7.4", as_dict=True, autocommit=True)
+    cur = conn.cursor()
+    # Be a polite guest: never wait long on a lock, always lose a deadlock, cap text size sanely.
+    cur.execute("SET LOCK_TIMEOUT 5000; SET DEADLOCK_PRIORITY LOW; SET TEXTSIZE 2147483647;")
+    return conn
+
+
+def databases():
+    return [d.strip() for d in os.environ.get("SHI_DATABASES", "WideWorldImporters").split(",") if d.strip()]
+
+
+def run(cur, sql, params=None):
+    cur.execute(sql, params) if params else cur.execute(sql)
+    return [dict(r) for r in cur.fetchall()] if cur.description else []
+
+
+def use(cur, db):
+    cur.execute(f"USE [{db.replace(']', ']]')}]")
+
+
+def privilege_guard(cur, allow_privileged=False):
+    row = run(cur, manifest.PRIVILEGE_GUARD)[0]
+    flags = [k for k, v in row.items() if k != "login_name" and v == 1]
+    if flags and not allow_privileged:
+        raise PrivilegeError(f"login {row['login_name']} has more privilege than the collector "
+                             f"needs ({', '.join(flags)}). Use the shi_collector login.")
+    return row
+
+
+def major_version(cur):
+    return int(run(cur, "SELECT CAST(SERVERPROPERTY('ProductMajorVersion') AS int) AS v")[0]["v"])
+
+
+def collect(repo, label, allow_privileged=False):
+    dbs = databases()
+    conn = connect(dbs[0])
+    cur = conn.cursor()
+    guard = privilege_guard(cur, allow_privileged)
+    major = major_version(cur)
+    last = repo.last_snapshot_time()
+    since = EPOCH if not last else (dt.datetime.fromisoformat(last) - SINCE_OVERLAP).isoformat(sep=" ", timespec="seconds")
+    sid = repo.start_snapshot(label, VERSION)
+    ok = failed = 0
+    product = None
+    for q in manifest.QUERIES:
+        if major < q.min_major:
+            continue
+        targets = [None] if q.scope == "server" else dbs
+        for db in targets:
+            t0 = time.monotonic()
+            try:
+                if db:
+                    use(cur, db)
+                rows = run(cur, q.sql, {"since": since} if q.incremental else None)
+                if q.transform:
+                    rows = [TRANSFORMS[q.transform](r) for r in rows]
+                n = repo.write(q.name, rows, sid, database=db, key=q.key)
+                repo.log_run(sid, q.name, db, "ok", n, int((time.monotonic() - t0) * 1000))
+                ok += 1
+                if q.name == "server_info" and rows:
+                    product = rows[0]["product_version"]
+            except Exception as e:  # one failing query must not stop the snapshot
+                repo.log_run(sid, q.name, db, "expected_fail" if q.optional else "error", 0,
+                             int((time.monotonic() - t0) * 1000), str(e)[:500])
+                failed += 0 if q.optional else 1
+    conn.close()
+    repo.finish_snapshot(sid, login_name=guard["login_name"], product_version=product,
+                         databases=",".join(dbs), queries_ok=ok, queries_failed=failed)
+    return sid, ok, failed
+
+
+def cmd_once(a):
+    repo = Repository(a.repo)
+    sid, ok, failed = collect(repo, a.label, a.allow_privileged)
+    repo.close()
+    print(f"snapshot {sid}: {ok} queries ok, {failed} failed")
+    return 1 if failed else 0
+
+
+def cmd_loop(a):
+    repo = Repository(a.repo)
+    stop = Path(a.stop_file) if a.stop_file else None
+    deadline = time.monotonic() + a.max_minutes * 60
+    while time.monotonic() < deadline:
+        t0 = time.monotonic()
+        try:
+            sid, ok, failed = collect(repo, a.label, a.allow_privileged)
+            print(f"{dt.datetime.utcnow():%H:%M:%S} snapshot {sid}: {ok} ok, {failed} failed", flush=True)
+        except PrivilegeError:
+            raise
+        except Exception as e:
+            print(f"{dt.datetime.utcnow():%H:%M:%S} snapshot failed: {e}", flush=True)
+        while time.monotonic() - t0 < a.every:
+            if stop and stop.exists():
+                repo.close()
+                print("stop file seen; exiting", flush=True)
+                return 0
+            time.sleep(1)
+    repo.close()
+    return 0
+
+
+def cmd_probe(a):
+    """Prove the login is least-privilege: list its permissions, run every manifest query,
+    and confirm it cannot read, write or execute anything in the user databases."""
+    out, bad = [], 0
+    p = out.append
+    dbs = databases()
+    conn = connect(dbs[0])
+    cur = conn.cursor()
+    guard = run(cur, manifest.PRIVILEGE_GUARD)[0]
+    p(f"Collector probe  version={VERSION}  utc={dt.datetime.utcnow():%Y-%m-%d %H:%M:%S}")
+    p(f"login={guard['login_name']}  server={run(cur, 'SELECT CAST(SERVERPROPERTY(%s) AS nvarchar(64)) AS v', ('ProductVersion',))[0]['v']}")
+    p("\n--- 1. Privilege guard (every flag must be 0)")
+    for k, v in guard.items():
+        if k != "login_name":
+            p(f"  {k:<20} {v}")
+            bad += v == 1
+    major = major_version(cur)
+    for db in dbs:
+        use(cur, db)
+        p(f"\n--- 2. Effective permissions in [{db}]")
+        for r in run(cur, manifest.MY_PERMISSIONS):
+            p(f"  {r['scope']:<9} {r['permission_name']}")
+
+        p(f"\n--- 3. Data access in [{db}] (every column must be 0)")
+        rows = run(cur, manifest.DATA_ACCESS_CHECK)
+        leaks = [r for r in rows if any(r[c] == 1 for c in r if c.startswith("can_"))]
+        p(f"  objects checked: {len(rows)}   objects with any data/exec permission: {len(leaks)}")
+        for r in leaks[:20]:
+            p(f"  LEAK {r['object_name']} {r}")
+        bad += len(leaks)
+        user_tables = [r["object_name"] for r in rows if r["type_desc"] == "USER_TABLE"]
+        if user_tables:
+            t = user_tables[0]
+            try:  # TOP (0): even if this were allowed, no row would be read
+                run(cur, f"SELECT TOP (0) * FROM {'.'.join('[' + x + ']' for x in t.split('.', 1))}")
+                p(f"  LEAK SELECT TOP (0) FROM {t} succeeded")
+                bad += 1
+            except Exception as e:
+                p(f"  SELECT TOP (0) FROM {t}: denied as expected ({str(e).split('DB-Lib')[0][:120].strip()})")
+
+    p("\n--- 4. Manifest queries as this login")
+    p(f"  {'query':<20} {'database':<20} {'status':<14} {'rows':>7}  note")
+    for q in manifest.QUERIES:
+        if major < q.min_major:
+            p(f"  {q.name:<20} {'':<20} {'skipped':<14} {'':>7}  needs major {q.min_major}")
+            continue
+        for db in ([None] if q.scope == "server" else dbs):
+            try:
+                if db:
+                    use(cur, db)
+                rows = run(cur, q.sql, {"since": EPOCH} if q.incremental else None)
+                extra = ""
+                if q.name == "stats_meta":
+                    extra = (f"last_updated non-null {sum(r['last_updated'] is not None for r in rows)}/{len(rows)}, "
+                             f"modification_counter non-null {sum(r['modification_counter'] is not None for r in rows)}/{len(rows)}")
+                p(f"  {q.name:<20} {db or '(server)':<20} {'ok':<14} {len(rows):>7}  {extra or q.note}")
+            except Exception as e:
+                status = "expected_fail" if q.optional else "FAIL"
+                bad += 0 if q.optional else 1
+                p(f"  {q.name:<20} {db or '(server)':<20} {status:<14} {'':>7}  {str(e)[:160]}")
+    conn.close()
+    p(f"\nRESULT: {'PASS' if bad == 0 else f'FAIL ({bad} problems)'}")
+    text = "\n".join(out)
+    print(text)
+    if a.report:
+        Path(a.report).write_text(text + "\n")
+    return 0 if bad == 0 else 1
+
+
+def cmd_import_faults(a):
+    """Lab only: load ground truth (Lab.FaultLog, exported by sa) for M5 scoring."""
+    repo = Repository(a.repo)
+    n = 0
+    for line in Path(a.file).read_text().splitlines():
+        parts = [x.strip() for x in line.split("|")]
+        if len(parts) == 3 and parts[0] and not parts[0].startswith("-"):
+            repo.db.execute("INSERT OR IGNORE INTO lab_fault_log VALUES (?, ?, ?)",
+                            (parts[0], parts[1], to_sqlite(parts[2].replace("T", " "))))
+            n += 1
+    repo.close()
+    print(f"imported {n} fault log rows")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="collector.snapshot")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("probe"); s.add_argument("--report")
+    for name in ("once", "loop"):
+        s = sub.add_parser(name)
+        s.add_argument("--repo", required=True)
+        s.add_argument("--label", default=name)
+        s.add_argument("--allow-privileged", action="store_true",
+                       help="dev only: let a sysadmin login run the collector")
+        if name == "loop":
+            s.add_argument("--every", type=int, default=60, help="seconds between snapshots")
+            s.add_argument("--max-minutes", type=int, default=120)
+            s.add_argument("--stop-file")
+    s = sub.add_parser("import-faults"); s.add_argument("--repo", required=True); s.add_argument("--file", required=True)
+    a = ap.parse_args(argv)
+    return {"probe": cmd_probe, "once": cmd_once, "loop": cmd_loop,
+            "import-faults": cmd_import_faults}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -20,8 +20,17 @@ JOIN sys.query_store_plan p ON p.query_id = q.query_id
 JOIN sys.query_store_runtime_stats rs ON rs.plan_id = p.plan_id
 WHERE OBJECT_SCHEMA_NAME(q.object_id) = 'Lab'
 GROUP BY q.object_id ORDER BY proc_name;
-PRINT '--- 5. Runtime intervals captured (want 6+ for a 30-min baseline)';
+PRINT '--- 5. Runtime intervals captured (want 5+ for a 20-min baseline)';
 SELECT COUNT(*) AS intervals, MIN(start_time) AS first_, MAX(end_time) AS last_
 FROM sys.query_store_runtime_stats_interval;
-PRINT '--- 6. Fault log';
+PRINT '--- 6. Lock waits per proc from Query Store (f4 should show Lock wait time after injection)';
+SELECT OBJECT_NAME(q.object_id) AS proc_name, i.start_time,
+       CAST(SUM(ws.total_query_wait_time_ms) AS bigint) AS lock_wait_ms
+FROM sys.query_store_wait_stats ws
+JOIN sys.query_store_plan p ON p.plan_id = ws.plan_id
+JOIN sys.query_store_query q ON q.query_id = p.query_id
+JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = ws.runtime_stats_interval_id
+WHERE ws.wait_category_desc = 'Lock' AND OBJECT_SCHEMA_NAME(q.object_id) = 'Lab'
+GROUP BY q.object_id, i.start_time ORDER BY i.start_time, proc_name;
+PRINT '--- 7. Fault log';
 SELECT * FROM Lab.FaultLog ORDER BY id;

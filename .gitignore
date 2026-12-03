@@ -9,3 +9,4 @@ __pycache__/
 *.sqlite
 .DS_Store
 secrets/
+_to_delete/
