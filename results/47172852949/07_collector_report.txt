@@ -1,0 +1,209 @@
+M4 collector report: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+
+--- 1. Snapshots
+  snapshots  first_utc            last_utc             login          version      failed_queries
+  32         2026-12-03 18:22:03  2026-12-03 18:53:06  shi_collector  16.0.4325.4  0             
+
+--- 2. Query runs by status
+  query_name         status  runs  rows_written  avg_ms  sample_error
+  blocking           ok      32    15            5                   
+  db_info            ok      32    32            5                   
+  db_scoped_config   ok      32    1088          2                   
+  indexes            ok      32    4916          85                  
+  missing_indexes    ok      32    56            4                   
+  partition_stats    ok      32    4852          18                  
+  qs_intervals       ok      32    134           5                   
+  qs_plans           ok      32    6657          359                 
+  qs_queries         ok      32    6372          66                  
+  qs_runtime_stats   ok      32    8872          32                  
+  qs_wait_stats      ok      32    2673          14                  
+  server_config      ok      32    3104          3                   
+  server_info        ok      32    32            1                   
+  stats_meta         ok      32    7200          158                 
+  stats_props_probe  ok      32    0             16                  
+  wait_stats         ok      32    4423          3                   
+
+--- 3. Repository size by table
+  table_name        rows_
+  blocking          15   
+  db_info           32   
+  db_scoped_config  1088 
+  indexes           4916 
+  lab_fault_log     4    
+  missing_indexes   56   
+  partition_stats   4852 
+  qs_intervals      21   
+  qs_plans          862  
+  qs_queries        741  
+  qs_runtime_stats  1190 
+  qs_wait_stats     177  
+  query_runs        512  
+  server_config     3104 
+  server_info       32   
+  snapshots         32   
+  stats_meta        7200 
+  wait_stats        4423 
+
+--- 4. Lab ground truth (Lab.FaultLog, exported by sa)
+  fault              action  at_utc             
+  f1_missing_index   inject  2026-12-03 18:42:03
+  f2_param_sniffing  inject  2026-12-03 18:42:04
+  f3_stale_stats     inject  2026-12-03 18:42:06
+  f4_blocking        inject  2026-12-03 18:42:06
+
+--- 5. Lab procs per Query Store interval and plan (M5 input)
+  proc                       interval_utc         plan_id  shape             execs  avg_reads  avg_ms
+  usp_EventsByType           2026-12-03 18:20:00  585      904082280a543fd1  2920   3,084.0    14.9  
+  usp_EventsByType           2026-12-03 18:20:00  586      29e63b8cba09d7d6  325    2.0        0.1   
+  usp_EventsByType           2026-12-03 18:25:00  585      904082280a543fd1  4931   3,084.0    15.1  
+  usp_EventsByType           2026-12-03 18:25:00  586      29e63b8cba09d7d6  562    2.0        0.1   
+  usp_EventsByType           2026-12-03 18:30:00  585      904082280a543fd1  4943   3,084.0    15.0  
+  usp_EventsByType           2026-12-03 18:30:00  586      29e63b8cba09d7d6  537    2.0        0.1   
+  usp_EventsByType           2026-12-03 18:35:00  585      904082280a543fd1  4771   3,084.0    15.0  
+  usp_EventsByType           2026-12-03 18:35:00  586      29e63b8cba09d7d6  552    2.0        0.1   
+  usp_EventsByType           2026-12-03 18:40:00  585      904082280a543fd1  1972   3,084.0    14.7  
+  usp_EventsByType           2026-12-03 18:40:00  586      29e63b8cba09d7d6  233    2.0        0.1   
+  usp_EventsByType           2026-12-03 18:40:00  802      a4c95e7e6d45ba5c  5      8,102.0    43.2  
+  usp_EventsByType           2026-12-03 18:40:00  804      29e63b8cba09d7d6  1      956,801.0  500.3 
+  usp_EventsByType           2026-12-03 18:45:00  802      a4c95e7e6d45ba5c  2377   8,102.0    41.4  
+  usp_EventsByType           2026-12-03 18:45:00  804      29e63b8cba09d7d6  258    956,801.0  910.9 
+  usp_EventsByType           2026-12-03 18:50:00  802      a4c95e7e6d45ba5c  957    8,102.0    41.9  
+  usp_EventsByType           2026-12-03 18:50:00  804      29e63b8cba09d7d6  114    956,801.0  965.0 
+  usp_GetOrdersByCustomer    2026-12-03 18:20:00  583      799eb64300ba104f  5110   97.8       0.2   
+  usp_GetOrdersByCustomer    2026-12-03 18:25:00  583      799eb64300ba104f  8737   98.1       0.3   
+  usp_GetOrdersByCustomer    2026-12-03 18:30:00  583      799eb64300ba104f  8738   98.0       0.3   
+  usp_GetOrdersByCustomer    2026-12-03 18:35:00  583      799eb64300ba104f  8967   98.6       0.2   
+  usp_GetOrdersByCustomer    2026-12-03 18:40:00  583      799eb64300ba104f  3662   100.4      0.2   
+  usp_GetOrdersByCustomer    2026-12-03 18:40:00  800      a6863436f8a9f023  17     29,652.1   105.7 
+  usp_GetOrdersByCustomer    2026-12-03 18:45:00  800      a6863436f8a9f023  4206   29,652.0   224.2 
+  usp_GetOrdersByCustomer    2026-12-03 18:50:00  800      a6863436f8a9f023  1719   29,652.0   53.0  
+  usp_SalesOrdersByCustomer  2026-12-03 18:20:00  582      903068b492b81723  3251   225.7      0.3   
+  usp_SalesOrdersByCustomer  2026-12-03 18:25:00  582      903068b492b81723  5539   224.2      0.3   
+  usp_SalesOrdersByCustomer  2026-12-03 18:30:00  582      903068b492b81723  5512   221.0      0.3   
+  usp_SalesOrdersByCustomer  2026-12-03 18:35:00  582      903068b492b81723  5522   222.4      0.3   
+  usp_SalesOrdersByCustomer  2026-12-03 18:40:00  582      903068b492b81723  2301   227.0      0.3   
+  usp_SalesOrdersByCustomer  2026-12-03 18:40:00  798      59e18acfbe510179  12     692.0      11.4  
+  usp_SalesOrdersByCustomer  2026-12-03 18:45:00  798      59e18acfbe510179  2694   692.0      13.8  
+  usp_SalesOrdersByCustomer  2026-12-03 18:50:00  798      59e18acfbe510179  1091   692.0      13.7  
+  usp_TouchOrder             2026-12-03 18:20:00  584      0f09c7b98af1ba6e  1347   3.0        0.1   
+  usp_TouchOrder             2026-12-03 18:25:00  584      0f09c7b98af1ba6e  2150   3.0        0.1   
+  usp_TouchOrder             2026-12-03 18:30:00  584      0f09c7b98af1ba6e  2212   3.0        0.1   
+  usp_TouchOrder             2026-12-03 18:35:00  584      0f09c7b98af1ba6e  2202   3.0        0.1   
+  usp_TouchOrder             2026-12-03 18:40:00  584      0f09c7b98af1ba6e  919    3.0        0.0   
+  usp_TouchOrder             2026-12-03 18:45:00  584      0f09c7b98af1ba6e  1094   3.0        0.1   
+  usp_TouchOrder             2026-12-03 18:50:00  584      0f09c7b98af1ba6e  431    3.0        0.1   
+
+=== Fault evidence (each should show rows)
+
+--- f1 missing index: index list for Sales.Orders, first vs last snapshot
+  snapshot_id  index_name                           key_columns        
+  1            FK_Sales_Orders_ContactPersonID      ContactPersonID    
+  1            FK_Sales_Orders_CustomerID           CustomerID         
+  1            FK_Sales_Orders_PickedByPersonID     PickedByPersonID   
+  1            FK_Sales_Orders_SalespersonPersonID  SalespersonPersonID
+  1            PK_Sales_Orders                      OrderID            
+  32           FK_Sales_Orders_ContactPersonID      ContactPersonID    
+  32           FK_Sales_Orders_PickedByPersonID     PickedByPersonID   
+  32           FK_Sales_Orders_SalespersonPersonID  SalespersonPersonID
+  32           PK_Sales_Orders                      OrderID            
+
+--- f1 missing index: DMV suggestions on Sales.Orders (latest snapshot)
+  equality_columns  inequality_columns  included_columns  user_seeks  user_scans  impact
+  [CustomerID]                          [OrderDate]       3797        0           99.4  
+
+--- f1/f2: plans whose XML carries a missing-index hint
+  object_name                plan_id  missing_indexes                                               operators                                                   
+  usp_EventsByType           585      [{"impact": 98.893, "table": "Lab.Events", "equality": ["Eve  Compute Scalar > Stream Aggregate > Clustered Index Scan(Lab
+  usp_SalesOrdersByCustomer  798      [{"impact": 99.3591, "table": "Sales.Orders", "equality": ["  Compute Scalar > Stream Aggregate > Clustered Index Scan(Sal
+  usp_GetOrdersByCustomer    800      [{"impact": 99.323, "table": "Lab.OrdersSkew", "equality": [  Compute Scalar > Stream Aggregate > Parallelism > Compute Sc
+  usp_EventsByType           802      [{"impact": 98.4675, "table": "Lab.Events", "equality": ["Ev  Compute Scalar > Stream Aggregate > Parallelism > Stream Agg
+  usp_EventsByType           804      [{"impact": 97.1143, "table": "Lab.Events", "equality": ["Ev  Compute Scalar > Stream Aggregate > Nested Loops > Index See
+
+--- f2 parameter sniffing: plans per Lab proc
+  object_name                plans  shapes  shape_summary                    parameter_names
+  usp_EventsByType           4      3       1 scans/0 seeks,0 scans/2 seeks                 
+  usp_GetOrdersByCustomer    2      2       0 scans/2 seeks,1 scans/0 seeks  @CustomerID    
+  usp_SalesOrdersByCustomer  2      2       0 scans/2 seeks,1 scans/0 seeks  @CustomerID    
+  usp_TouchOrder             1      1       0 scans/0 seeks                  @OrderID       
+
+--- f3 stale stats: Lab.Events statistics, first vs last snapshot
+  snapshot_id  stats_name                    no_recompute  last_updated                modification_counter  table_rows
+  1            PK__Events__7944C870F4E6E168  1             2026-12-03 18:22:01.440000  0                     200000    
+  1            IX_Events_Type                1             2026-12-03 18:22:01.497000  0                     200000    
+  32           PK__Events__7944C870F4E6E168  1             2026-12-03 18:22:01.440000  300000                500000    
+  32           IX_Events_Type                1             2026-12-03 18:22:01.497000  300000                500000    
+
+--- f3: dm_db_stats_properties probe rows (expected 0 for a read-only login)
+  (not available: no such table: stats_props_probe)
+
+--- f4 blocking: live blocking captured by snapshots
+  snapshot_id  started_at_utc       session_id  blocking_session_id  is_blocker  wait_type  wait_time_ms  object_name                  stmt                                              
+  21           2026-12-03 18:42:15  66          96                   1           LCK_M_IS   9804          Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  21           2026-12-03 18:42:15  96          0                    1           WAITFOR    9807                                        
+ 
+ 
+ 
+USE WideWorldImporters;
+INSERT Lab.FaultLo
+  21           2026-12-03 18:42:15  59          66                   0           LCK_M_IS   9081          Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  21           2026-12-03 18:42:15  64          66                   0           LCK_M_IS   9791          Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  21           2026-12-03 18:42:15  65          66                   0           LCK_M_IS   9791          Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  22           2026-12-03 18:43:16  66          96                   1           LCK_M_IS   70560         Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  22           2026-12-03 18:43:16  96          0                    1           WAITFOR    70562                                       
+ 
+ 
+ 
+USE WideWorldImporters;
+INSERT Lab.FaultLo
+  22           2026-12-03 18:43:16  59          66                   0           LCK_M_IS   69838         Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  22           2026-12-03 18:43:16  64          66                   0           LCK_M_IS   70547         Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  22           2026-12-03 18:43:16  65          66                   0           LCK_M_IS   70547         Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  23           2026-12-03 18:44:16  66          96                   1           LCK_M_IS   131273        Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  23           2026-12-03 18:44:16  96          0                    1           WAITFOR    131274                                      
+ 
+ 
+ 
+USE WideWorldImporters;
+INSERT Lab.FaultLo
+  23           2026-12-03 18:44:16  59          66                   0           LCK_M_IS   130550        Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  23           2026-12-03 18:44:16  64          66                   0           LCK_M_IS   131260        Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+  23           2026-12-03 18:44:16  65          66                   0           LCK_M_IS   131260        Lab.usp_GetOrdersByCustomer   
+CREATE   PROCEDURE Lab.usp_GetOrdersByCustomer @
+
+--- f4: Query Store Lock waits per interval
+  interval_utc         object_name              lock_wait_ms
+  2026-12-03 18:25:00                           1           
+  2026-12-03 18:40:00  usp_GetOrdersByCustomer  17          
+  2026-12-03 18:45:00                           22          
+  2026-12-03 18:45:00  usp_GetOrdersByCustomer  719739      
+  2026-12-03 18:50:00                           13          
+  2026-12-03 18:50:00  usp_GetOrdersByCustomer  202         
+
+--- f4: server LCK_M_* wait growth, first to last snapshot
+  wait_type    wait_ms_delta  waits_delta
+  LCK_M_S      717            158        
+  LCK_M_X      124            108        
+  LCK_M_SCH_M  54             5          
+  LCK_M_U      2              1          
+
+--- Privacy check: redacted query text sample (no literal values should appear)
+  object_name  query_text                                                  
+               INSERT [Application].[People_Archive]          ( [PersonID],
+               INSERT [Application].[People_Archive]          ( [PersonID],
+               INSERT [Application].[People_Archive]          ( [PersonID],
+               INSERT [Application].[Countries_Archive]          ( [Country
+               INSERT [Application].[Countries_Archive]          ( [Country
+               INSERT [Application].[DeliveryMethods_Archive]          ( [D
+               INSERT [Application].[DeliveryMethods_Archive]          ( [D
+               INSERT [Application].[PaymentMethods_Archive]          ( [Pa

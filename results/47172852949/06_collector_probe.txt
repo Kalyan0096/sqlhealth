@@ -1,0 +1,64 @@
+Collector probe  version=0.4.0  utc=2026-12-03 18:22:02
+login=shi_collector  server=16.0.4325.4
+
+--- 1. Privilege guard (every flag must be 0)
+  is_sysadmin          0
+  has_control_server   0
+  is_db_owner          0
+  is_db_datareader     0
+  is_db_datawriter     0
+  has_db_select        0
+
+--- 2. Effective permissions in [WideWorldImporters]
+  server    CONNECT SQL
+  server    VIEW ANY DATABASE
+  server    VIEW SERVER PERFORMANCE STATE
+  database  CONNECT
+  database  VIEW ANY COLUMN ENCRYPTION KEY DEFINITION
+  database  VIEW ANY COLUMN MASTER KEY DEFINITION
+  database  VIEW DATABASE PERFORMANCE STATE
+  database  VIEW SECURITY DEFINITION
+  database  VIEW PERFORMANCE DEFINITION
+  database  VIEW DEFINITION
+
+--- 3. Data access in [WideWorldImporters] (every column must be 0)
+  objects checked: 101   objects with any data/exec permission: 17
+  LEAK Warehouse.Colors_Archive {'object_name': 'Warehouse.Colors_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Warehouse.PackageTypes_Archive {'object_name': 'Warehouse.PackageTypes_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Warehouse.StockGroups_Archive {'object_name': 'Warehouse.StockGroups_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.StateProvinces_Archive {'object_name': 'Application.StateProvinces_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.Cities_Archive {'object_name': 'Application.Cities_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Purchasing.Suppliers_Archive {'object_name': 'Purchasing.Suppliers_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Sales.Customers_Archive {'object_name': 'Sales.Customers_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.People_Archive {'object_name': 'Application.People_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Warehouse.ColdRoomTemperatures_Archive {'object_name': 'Warehouse.ColdRoomTemperatures_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Warehouse.StockItems_Archive {'object_name': 'Warehouse.StockItems_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.Countries_Archive {'object_name': 'Application.Countries_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.DeliveryMethods_Archive {'object_name': 'Application.DeliveryMethods_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.PaymentMethods_Archive {'object_name': 'Application.PaymentMethods_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Application.TransactionTypes_Archive {'object_name': 'Application.TransactionTypes_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Purchasing.SupplierCategories_Archive {'object_name': 'Purchasing.SupplierCategories_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Sales.BuyingGroups_Archive {'object_name': 'Sales.BuyingGroups_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  LEAK Sales.CustomerCategories_Archive {'object_name': 'Sales.CustomerCategories_Archive', 'type_desc': 'USER_TABLE', 'can_select': 0, 'can_insert': 1, 'can_update': 0, 'can_delete': 0, 'can_execute': 0}
+  SELECT TOP (0) FROM Warehouse.Colors: denied as expected ((229, b"The SELECT permission was denied on the object 'Colors', database 'WideWorldImporters', schema 'Warehouse'.)
+
+--- 4. Manifest queries as this login
+  query                database             status            rows  note
+  server_info          (server)             ok                   1  
+  wait_stats           (server)             ok                 122  cumulative since restart; M5 diffs consecutive snapshots
+  server_config        (server)             ok                  97  
+  blocking             (server)             ok                   0  
+  db_info              WideWorldImporters   ok                   1  
+  db_scoped_config     WideWorldImporters   ok                  34  
+  indexes              WideWorldImporters   ok                 154  index list + cumulative usage; an index vanishing between snapshots is a DDL signal
+  partition_stats      WideWorldImporters   ok                 152  
+  missing_indexes      WideWorldImporters   ok                   0  
+  stats_meta           WideWorldImporters   ok                 225  last_updated non-null 199/225, modification_counter non-null 222/225
+  stats_props_probe    WideWorldImporters   ok                   0  expected empty or denied for a read-only login
+  qs_intervals         WideWorldImporters   ok                  15  
+  qs_queries           WideWorldImporters   ok                 461  
+  qs_plans             WideWorldImporters   ok                 577  plan XML is parsed in memory and discarded; only its shape is stored
+  qs_runtime_stats     WideWorldImporters   ok                 805  one row per plan per interval: M5 compares intervals, never blended averages
+  qs_wait_stats        WideWorldImporters   ok                  24  
+
+RESULT: FAIL (17 problems)

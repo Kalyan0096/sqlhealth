@@ -1,0 +1,35 @@
+/home/runner/work/sqlhealth/sqlhealth/collector/snapshot.py:128: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  print(f"{dt.datetime.utcnow():%H:%M:%S} snapshot {sid}: {ok} ok, {failed} failed", flush=True)
+18:22:05 snapshot 1: 16 ok, 0 failed
+18:23:04 snapshot 2: 16 ok, 0 failed
+18:24:04 snapshot 3: 16 ok, 0 failed
+18:25:04 snapshot 4: 16 ok, 0 failed
+18:26:05 snapshot 5: 16 ok, 0 failed
+18:27:05 snapshot 6: 16 ok, 0 failed
+18:28:06 snapshot 7: 16 ok, 0 failed
+18:29:06 snapshot 8: 16 ok, 0 failed
+18:30:07 snapshot 9: 16 ok, 0 failed
+18:31:08 snapshot 10: 16 ok, 0 failed
+18:32:08 snapshot 11: 16 ok, 0 failed
+18:33:09 snapshot 12: 16 ok, 0 failed
+18:34:10 snapshot 13: 16 ok, 0 failed
+18:35:11 snapshot 14: 16 ok, 0 failed
+18:36:11 snapshot 15: 16 ok, 0 failed
+18:37:12 snapshot 16: 16 ok, 0 failed
+18:38:13 snapshot 17: 16 ok, 0 failed
+18:39:13 snapshot 18: 16 ok, 0 failed
+18:40:14 snapshot 19: 16 ok, 0 failed
+18:41:15 snapshot 20: 16 ok, 0 failed
+18:42:16 snapshot 21: 16 ok, 0 failed
+18:43:16 snapshot 22: 16 ok, 0 failed
+18:44:17 snapshot 23: 16 ok, 0 failed
+18:45:18 snapshot 24: 16 ok, 0 failed
+18:46:19 snapshot 25: 16 ok, 0 failed
+18:47:19 snapshot 26: 16 ok, 0 failed
+18:48:19 snapshot 27: 16 ok, 0 failed
+18:49:20 snapshot 28: 16 ok, 0 failed
+18:50:20 snapshot 29: 16 ok, 0 failed
+18:51:20 snapshot 30: 16 ok, 0 failed
+18:52:20 snapshot 31: 16 ok, 0 failed
+stop file seen; exiting
+snapshot 32: 16 queries ok, 0 failed
