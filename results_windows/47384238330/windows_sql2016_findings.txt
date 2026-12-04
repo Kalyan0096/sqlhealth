@@ -1,0 +1,40 @@
+SQL Health Intelligence: findings for D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+Window 2026-12-04 17:24 to 2026-12-04 17:32 UTC, 9 snapshots. 2 new finding(s), 2 standing.
+
+===== What changed (new in this window)
+
+#1 [HIGH] Rule 4 Missing index: dbo.Orders (CustomerID), estimated impact 100%
+    first seen 2026-12-04 17:27, last seen 2026-12-04 17:32
+    * In plain English (template): dbo.Orders (CustomerID), estimated impact 100%. Without a suitable index,
+      queries read far more data than they need. CREATE INDEX IX_Orders_CustomerID ON dbo.Orders (CustomerID);
+      Test on a copy first; check write overhead on busy tables.
+    - sys.dm_db_missing_index_* first seen 2026-12-04 17:27: 68,916 seeks/scans would have used it
+      (823,467/hour in the window), avg cost 0.92.
+    > CREATE INDEX IX_Orders_CustomerID ON dbo.Orders (CustomerID);
+    > Test on a copy first; check write overhead on busy tables.
+    related: #2
+
+#2 [MEDIUM] Rule 11 Schema change / deploy: dbo.Orders altered (columns, constraints or options) at 2026-12-04
+    17:27
+    first seen 2026-12-04 17:27, last seen 2026-12-04 17:29
+    * In plain English (template): dbo.Orders altered (columns, constraints or options) at 2026-12-04 17:27. A
+      code or schema change is the most common cause of a sudden change in behaviour. See the linked findings:
+      they start with this change.
+    - altered: change time 2026-12-04 17:27, first seen in the snapshot at 2026-12-04 17:29.
+    > See the linked findings: they start with this change.
+    related: #1
+
+===== Standing issues (already present at the start of the window)
+
+#3 [MEDIUM] Rule 10 Configuration change: max server memory is not set: SQL Server can take memory the OS
+    needs
+    first seen 2026-12-04 17:24, last seen 2026-12-04 17:32
+    - sys.configurations value_in_use = 2147483647 for the whole window.
+    > Set it to total RAM minus 10-20% (at least 4 GB) for the OS.
+
+#4 [LOW] Rule 10 Configuration change: cost threshold for parallelism is still the default 5, so cheap queries
+    go parallel
+    first seen 2026-12-04 17:24, last seen 2026-12-04 17:32
+    - sys.configurations value_in_use = 5 for the whole window.
+    > Start around 50 and tune from Query Store CXPACKET/CXCONSUMER waits.
+

@@ -1,0 +1,77 @@
+SQL Health Intelligence: findings for D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+Window 2026-12-04 17:17 to 2026-12-04 17:24 UTC, 8 snapshots. 4 new finding(s), 1 standing.
+
+===== What changed (new in this window)
+
+#1 [HIGH] Rule 1 Plan regression: dbo.usp_OrdersByCustomer 8.9x slower per call since 2026-12-04 17:20 (new
+    plan shape), about 2,734 s of extra elapsed time per hour
+    first seen 2026-12-04 17:20, last seen 2026-12-04 17:25
+    * In plain English (template): dbo.usp_OrdersByCustomer 8.9x slower per call since 2026-12-04 17:20 (new
+      plan shape), about 2,734 s of extra elapsed time per hour. A query that suddenly does more work per call
+      slows every caller and takes CPU and I/O from everything else. Recreate the dropped index (see the
+      Missing index finding on dbo.Orders). Stopgap: force the previous plan with EXEC
+      sp_query_store_force_plan @query_id = 17, @plan_id = 17; remove the force once the cause is fixed.
+    - Whole query, before vs after 2026-12-04 17:20: reads/exec 129 -> 219, ms/exec 0.1 -> 1.0, 257,596
+      executions after.
+    - Plan 68 (new shape: 1 scan / 0 seek; before: 0 scan / 2 seek). First ran in the 2026-12-04 17:20
+      interval: reads/exec 129 -> 821 (6.4x), ms/exec 0.1 -> 6.9, 33,637 execs; worse on duration, cpu.
+    - Cause: index IX_Orders_Customer (CustomerID) on dbo.Orders disappeared at 2026-12-04 17:22.
+    > Recreate the dropped index (see the Missing index finding on dbo.Orders).
+    > Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 17, @plan_id = 17;
+      remove the force once the cause is fixed.
+    related: #2, #3
+
+#2 [HIGH] Rule 4 Missing index: dbo.Orders (CustomerID), estimated impact 100%; index IX_Orders_Customer on
+    CustomerID was dropped at 2026-12-04 17:22
+    first seen 2026-12-04 17:20, last seen 2026-12-04 17:24
+    * In plain English (template): dbo.Orders (CustomerID), estimated impact 100%; index IX_Orders_Customer on
+      CustomerID was dropped at 2026-12-04 17:22. Without a suitable index, queries read far more data than
+      they need. CREATE INDEX IX_Orders_Customer ON dbo.Orders (CustomerID);  -- recreates the dropped index,
+      with the suggested INCLUDE Test on a copy first; check write overhead on busy tables.
+    - sys.dm_db_missing_index_* first seen 2026-12-04 17:20: 34,163 seeks/scans would have used it
+      (510,020/hour in the window), avg cost 0.92.
+    - Schema change: IX_Orders_Customer (CustomerID) on dbo.Orders disappeared between snapshots, first
+      missing at 2026-12-04 17:22.
+    > CREATE INDEX IX_Orders_Customer ON dbo.Orders (CustomerID);  -- recreates the dropped index, with the
+      suggested INCLUDE
+    > Test on a copy first; check write overhead on busy tables.
+    related: #1, #3
+
+#3 [MEDIUM] Rule 11 Schema change / deploy: dbo.Orders index IX_Orders_Customer dropped; index
+    IX_Orders_Amount_Dup created; index IX_Orders_Amount created at 2026-12-04 17:20
+    first seen 2026-12-04 17:20, last seen 2026-12-04 17:22
+    * In plain English (template): dbo.Orders index IX_Orders_Customer dropped; index IX_Orders_Amount_Dup
+      created; index IX_Orders_Amount created at 2026-12-04 17:20. A code or schema change is the most common
+      cause of a sudden change in behaviour. See the linked findings: they start with this change.
+    - altered: change time 2026-12-04 17:20, first seen in the snapshot at 2026-12-04 17:22.
+    - index IX_Orders_Customer dropped (CustomerID): change time 2026-12-04 17:22, first seen in the snapshot
+      at 2026-12-04 17:22.
+    - index IX_Orders_Amount_Dup created (Amount): change time 2026-12-04 17:22, first seen in the snapshot at
+      2026-12-04 17:22.
+    - index IX_Orders_Amount created (Amount): change time 2026-12-04 17:22, first seen in the snapshot at
+      2026-12-04 17:22.
+    > See the linked findings: they start with this change.
+    related: #2, #1, #4
+
+#4 [MEDIUM] Rule 8 Index hygiene: Duplicate index on dbo.Orders: IX_Orders_Amount (Amount) repeats
+    IX_Orders_Amount_Dup (Amount)
+    first seen 2026-12-04 17:22, last seen 2026-12-04 17:24
+    * In plain English (template): Duplicate index on dbo.Orders: IX_Orders_Amount (Amount) repeats
+      IX_Orders_Amount_Dup (Amount). Indexes that do not help reads still cost writes, space and maintenance
+      time. DROP INDEX IX_Orders_Amount_Dup ON dbo.Orders;  -- after checking its INCLUDE columns and that no
+      query hints it by name
+    - IX_Orders_Amount: keys (Amount), 0 reads, 0 writes since tracking began; created 2026-12-04 17:22
+    - IX_Orders_Amount_Dup: keys (Amount), 0 reads, 0 writes since tracking began; created 2026-12-04 17:22
+    - Every write to the table maintains both; the optimizer needs only one.
+    > DROP INDEX IX_Orders_Amount_Dup ON dbo.Orders;  -- after checking its INCLUDE columns and that no query
+      hints it by name
+    related: #3
+
+===== Standing issues (already present at the start of the window)
+
+#5 [LOW] Rule 10 Configuration change: cost threshold for parallelism is still the default 5, so cheap queries
+    go parallel
+    first seen 2026-12-04 17:17, last seen 2026-12-04 17:24
+    - sys.configurations value_in_use = 5 for the whole window.
+    > Start around 50 and tune from Query Store CXPACKET/CXCONSUMER waits.
+
