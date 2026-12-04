@@ -1,0 +1,31 @@
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f1 injected 2026-12-04 05:08:23.1288101
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+Object 'Lab.usp_GetOrdersByCustomer' was successfully marked for recompilation.
+Orders Total AnyNote
+------ ----- -------
+400000 198996000.00 synthetic                                                                                                                                                                                               
+
+(1 rows affected)
+status at_utc
+------ ------
+f2 injected 2026-12-04 05:08:23.5568145
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(300000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f3 injected 2026-12-04 05:08:26.1771695
+
+(1 rows affected)
+Blocking session started for 3 minutes (logs/f4_blocking.log)

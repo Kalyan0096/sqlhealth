@@ -1,0 +1,38 @@
+Changed database context to 'WideWorldImporters'.
+--- 1. Server
+version edition
+------- -------
+16.0.4325.4 Developer Edition (64-bit)
+--- 2. Database settings (expect compat 150, query store ON, READ_WRITE)
+compatibility_level is_query_store_on actual_state_desc interval_length_minutes
+------------------- ----------------- ----------------- -----------------------
+150 1 READ_WRITE 5
+--- 3. Lab tables (expect 1,000,000 and 200,000 when healthy)
+t rows_
+- -----
+OrdersSkew 1000000
+Events 500000
+--- 4. Query Store has captured the workload procs (expect 4 rows with executions > 0)
+proc_name plans executions avg_ms avg_reads
+--------- ----- ---------- ------ ---------
+usp_EventsByType 4 25872 132.76 171661.2
+usp_GetOrdersByCustomer 2 41661 48.74 13233.3
+usp_SalesOrdersByCustomer 2 25962 5.60 431.9
+usp_TouchOrder 1 10460 .07 3.0
+--- 5. Runtime intervals captured (want 5+ for a 20-min baseline)
+intervals first_ last_
+--------- ------ -----
+7 2026-12-04 04:45:00.0000000 +00:00 2026-12-04 05:20:00.0000000 +00:00
+--- 6. Lock waits per proc from Query Store (f4 should show Lock wait time after injection)
+proc_name start_time lock_wait_ms
+--------- ---------- ------------
+usp_GetOrdersByCustomer 2026-12-04 05:05:00.0000000 +00:00 76
+usp_GetOrdersByCustomer 2026-12-04 05:10:00.0000000 +00:00 722129
+usp_GetOrdersByCustomer 2026-12-04 05:15:00.0000000 +00:00 2787
+--- 7. Fault log
+id fault action at_utc
+-- ----- ------ ------
+1 f1_missing_index inject 2026-12-04 05:08:23
+2 f2_param_sniffing inject 2026-12-04 05:08:24
+3 f3_stale_stats inject 2026-12-04 05:08:26
+4 f4_blocking inject 2026-12-04 05:08:26

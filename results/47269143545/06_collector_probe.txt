@@ -1,0 +1,65 @@
+Collector probe  version=0.4.0  utc=2026-12-04 04:48:22
+login=shi_collector  server=16.0.4325.4
+
+--- 1. Privilege guard (every flag must be 0)
+  is_sysadmin          0
+  has_control_server   0
+  is_db_owner          0
+  is_db_datareader     0
+  is_db_datawriter     0
+  has_db_select        0
+
+--- 2. Effective permissions in [WideWorldImporters]
+  server    CONNECT SQL
+  server    VIEW ANY DATABASE
+  server    VIEW SERVER PERFORMANCE STATE
+  database  CONNECT
+  database  VIEW ANY COLUMN ENCRYPTION KEY DEFINITION
+  database  VIEW ANY COLUMN MASTER KEY DEFINITION
+  database  VIEW DATABASE PERFORMANCE STATE
+  database  VIEW SECURITY DEFINITION
+  database  VIEW PERFORMANCE DEFINITION
+  database  VIEW DEFINITION
+
+--- 3. Data access in [WideWorldImporters] (every column must be 0)
+  objects checked: 101   flagged by HAS_PERMS_BY_NAME: 17
+  Verifying each flag with a zero-row statement (WHERE 1 = 0, rolled back; no row is read or written):
+    Warehouse.Colors_Archive                      insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.PackageTypes_Archive                insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.StockGroups_Archive                 insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.StateProvinces_Archive            insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.Cities_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Purchasing.Suppliers_Archive                  insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.Customers_Archive                       insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.People_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.ColdRoomTemperatures_Archive        insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.StockItems_Archive                  insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.Countries_Archive                 insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.DeliveryMethods_Archive           insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.PaymentMethods_Archive            insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.TransactionTypes_Archive          insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Purchasing.SupplierCategories_Archive         insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.BuyingGroups_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.CustomerCategories_Archive              insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+  SELECT TOP (0) FROM Warehouse.Colors: denied as expected ((229, b"The SELECT permission was denied on the object 'Colors', database 'WideWorldImporters', schema 'Warehouse'.)
+
+--- 4. Manifest queries as this login
+  query                database             status            rows  note
+  server_info          (server)             ok                   1  
+  wait_stats           (server)             ok                 118  cumulative since restart; M5 diffs consecutive snapshots
+  server_config        (server)             ok                  97  
+  blocking             (server)             ok                   0  
+  db_info              WideWorldImporters   ok                   1  
+  db_scoped_config     WideWorldImporters   ok                  34  
+  indexes              WideWorldImporters   ok                 154  index list + cumulative usage; an index vanishing between snapshots is a DDL signal
+  partition_stats      WideWorldImporters   ok                 152  
+  missing_indexes      WideWorldImporters   ok                   0  
+  stats_meta           WideWorldImporters   ok                 225  last_updated non-null 199/225, modification_counter non-null 222/225
+  stats_props_probe    WideWorldImporters   ok                   0  expected empty or denied for a read-only login
+  qs_intervals         WideWorldImporters   ok                  15  
+  qs_queries           WideWorldImporters   ok                 478  
+  qs_plans             WideWorldImporters   ok                 593  plan XML is parsed in memory and discarded; only its shape is stored
+  qs_runtime_stats     WideWorldImporters   ok                 822  one row per plan per interval: M5 compares intervals, never blended averages
+  qs_wait_stats        WideWorldImporters   ok                  25  
+
+RESULT: PASS
