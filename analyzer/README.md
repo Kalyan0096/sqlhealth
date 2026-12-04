@@ -44,3 +44,25 @@ Replay note: Query Store tables are upserts, so their `snapshot_id` is the last 
 ## Thresholds
 
 All in `rules.T` and `rules2.T2`. They are deliberately generic (not tuned to the lab): ratio 3x, +1,000 reads or +5 ms per call, 50 baseline executions, 20 new executions, 5 s blocking, 5 s/min wait shift at 5x p95.
+
+## Plain-English explanations (M10)
+
+```bash
+./lab/get_model.sh                       # once: Qwen3-4B-Instruct-2507 Q4_K_M (~2.5 GB, Apache 2.0); prints the path
+pip install llama-cpp-python             # on a Mac this builds with Metal (needs Xcode command line tools)
+python -m analyzer repository.sqlite --explain --model <path> --html report.html
+python -m analyzer.explain eval repository.sqlite --model <path> --report 15_explain.txt
+```
+
+The model runs in-process (no server, no port, no network). It rewrites the facts of one
+finding at a time into what happened / why it matters / what to do. `explain.check()`
+rejects any answer that adds a number, time, object name, cause, T-SQL command or risky
+action (restart, drop, shrink, ...) that the facts do not contain, or gets the
+active/resolved state or severity wrong. A rejected answer gets one retry with the reasons;
+then the template text (built only from the facts) is used. Without a model, `--explain`
+uses the template for every finding.
+
+`eval` reports how often the model's answer was accepted first time, after a retry, or
+replaced, confirms 0 contradictions in the final output, and checks that the checker
+rejects four deliberately wrong versions of every answer. The "Explainer eval" workflow
+runs it on a committed lab run under strace.

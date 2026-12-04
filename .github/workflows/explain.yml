@@ -1,0 +1,76 @@
+name: Explainer eval (M10 local model)
+
+# Runs the local explainer (llama.cpp in-process, Qwen3-4B-Instruct-2507 Q4_K_M) over the
+# findings of a committed lab run, under strace. Writes 15_explain.txt (acceptance rate,
+# rejections, final contradictions = 0, checker self-test), 16_explain_egress.txt, and
+# report_explained.html / findings_explained.json into results/<run_id>/. No SQL Server needed.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "results/<run_id> to explain (empty = newest)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lab
+  cancel-in-progress: false
+
+jobs:
+  explain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sql-health-intelligence/models
+          key: qwen3-4b-instruct-2507-q4km-v1
+
+      - name: Download model (only network step; not part of the shipped code)
+        run: echo "SHI_MODEL=$(./lab/get_model.sh)" >> "$GITHUB_ENV"
+
+      - name: Dependencies + offline tests
+        run: |
+          sudo apt-get install -y -q strace > /dev/null
+          pip install --prefer-binary pytest llama-cpp-python \
+            --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          python -m pytest collector/tests analyzer/tests -q
+
+      - name: Explain under strace
+        run: |
+          R="${{ inputs.run_id }}"; [ -n "$R" ] || R=$(ls results | sort -n | tail -1)
+          echo "RUN=$R" >> "$GITHUB_ENV"
+          echo "Kernel trace of the explainer eval (model loaded and run in-process)" > results/$R/16_explain_egress.txt
+          python -m collector.egress trace --allow 127.0.0.1:1433 --report results/$R/16_explain_egress.txt \
+            --log /tmp/explain.strace -- \
+            python -m analyzer.explain eval results/$R/repository.sqlite --model "$SHI_MODEL" \
+              --report results/$R/15_explain.txt --html results/$R/report_explained.html \
+              --json results/$R/findings_explained.json || echo "!! explainer eval FAILED"
+          cat results/$R/16_explain_egress.txt
+
+      - name: Job summary
+        if: always()
+        run: |
+          for f in results/$RUN/15_explain.txt results/$RUN/16_explain_egress.txt; do
+            [ -f "$f" ] || continue
+            echo "### $(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"; head -c 60000 "$f" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "lab-bot"
+          git config user.email "lab-bot@users.noreply.github.com"
+          git add results/$RUN
+          git commit -m "Explainer eval for run $RUN" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

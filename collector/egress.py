@@ -31,7 +31,8 @@ PACKAGES = ("collector", "analyzer")
 NETWORK_MODULES = {"socket", "ssl", "http", "urllib", "urllib3", "requests", "httpx", "aiohttp",
                    "smtplib", "ftplib", "telnetlib", "poplib", "imaplib", "nntplib", "xmlrpc",
                    "websocket", "websockets", "paramiko", "grpc", "boto3", "botocore", "pymssql",
-                   "pyodbc", "asyncio", "socketserver", "webbrowser", "urllib2", "openai", "anthropic"}
+                   "pyodbc", "asyncio", "socketserver", "webbrowser", "urllib2", "openai", "anthropic",
+                   "huggingface_hub", "ollama"}
 # file -> network modules it may import, and why
 ALLOWED_IMPORTS = {
     "collector/snapshot.py": {"pymssql": "the SQL Server driver: the one permitted connection"},

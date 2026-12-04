@@ -17,16 +17,20 @@ def to_dict(f):
                 data={k: v for k, v in f.data.items() if isinstance(v, (str, int, float, bool, list, type(None)))})
 
 
-def to_json(repo, findings):
+def to_json(repo, findings, explanations=None):
+    ex = explanations or {}
     return json.dumps(dict(repository=str(repo.path), window_start=fmt(repo.start), window_end=fmt(repo.end),
-                           snapshots=len(repo.snap_ids), findings=[to_dict(f) for f in findings]), indent=2)
+                           snapshots=len(repo.snap_ids),
+                           findings=[dict(to_dict(f), **({"explanation": ex[f.key]} if f.key in ex else {}))
+                                     for f in findings]), indent=2)
 
 
 def _wrap(text, first, rest):
     return textwrap.fill(text, WRAP, initial_indent=first, subsequent_indent=rest)
 
 
-def to_text(repo, findings):
+def to_text(repo, findings, explanations=None):
+    ex = explanations or {}
     keys = {f.key: i + 1 for i, f in enumerate(findings)}
     new = [f for f in findings if f.status == "new"]
     standing = [f for f in findings if f.status == "standing"]
@@ -46,6 +50,11 @@ def to_text(repo, findings):
             lines.append("")
             lines.append(_wrap(f"#{n} [{f.severity.upper()}] Rule {f.rule_id} {f.rule}: {f.title}{state}", "", "    "))
             lines.append(f"    first seen {fmt(f.first_seen)}, last seen {fmt(f.last_seen)}")
+            if f.key in ex:
+                e = ex[f.key]
+                lines.append(_wrap(f"In plain English ({'local model' if e['source'] == 'model' else 'template'}): "
+                                   + " ".join(e["text"][k] for k in ("what_happened", "why_it_matters", "what_to_do")),
+                                   "    * ", "      "))
             for e in f.evidence:
                 lines.append(_wrap(e, "    - ", "      "))
             for r in f.recommendation:
@@ -70,13 +79,15 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px;border-bott
 .high{background:#fde8e8;color:#a3201b}.medium{background:#fff1dc;color:#8a4b00}.low{background:#eef1f6;color:#3d4657}
 .rule{font-size:12px;color:#5b6475}.meta{font-size:12px;color:#5b6475;margin:2px 0 6px}
 ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}.rec li{list-style:'→ '}.rel a{margin-right:6px}
-details summary{cursor:pointer;color:#3b6fd4;margin:8px 0}table{border-collapse:collapse;width:100%}
+details summary{cursor:pointer;color:#3b6fd4;margin:8px 0}
+.plain{background:#f3f7ff;border-left:3px solid #3b6fd4;padding:6px 10px;margin:6px 0 8px}.plain p{margin:2px 0}table{border-collapse:collapse;width:100%}
 td,th{border-bottom:1px solid #e3e6ec;padding:5px 8px;text-align:left}th{background:#f5f7fa}
 """
 
 
-def to_html(repo, findings):
+def to_html(repo, findings, explanations=None):
     e = html.escape
+    ex = explanations or {}
     num = {f.key: i + 1 for i, f in enumerate(findings)}
     new = [f for f in findings if f.status == "new"]
     standing = [f for f in findings if f.status == "standing"]
@@ -88,10 +99,18 @@ def to_html(repo, findings):
         rec = "".join(f"<li>{e(x)}</li>" for x in f.recommendation)
         rel = " ".join(f'<a href="#f{num[k]}">#{num[k]}</a>' for k in f.related if k in num)
         state = "" if f.active else " · no longer active"
+        plain = ""
+        if f.key in ex:
+            x = ex[f.key]
+            src = "local model" if x["source"] == "model" else "template (no model)"
+            plain = ('<div class="plain">' + "".join(f"<p><b>{lab}</b> {e(x['text'][k])}</p>" for lab, k in
+                     [("What happened:", "what_happened"), ("Why it matters:", "why_it_matters"),
+                      ("What to do:", "what_to_do")]) + f'<div class="rule">In plain English · {src} · checked '
+                     'against the rule\'s facts</div></div>')
         return (f'<div class="f" id="f{n}"><div class="hd"><span class="sev {e(f.severity)}">{e(f.severity)}</span>'
                 f'<span class="t">#{n} {e(f.title)}</span></div>'
                 f'<div class="meta">Rule {f.rule_id} {e(f.rule)} · first seen {e(fmt(f.first_seen))} · '
-                f'last seen {e(fmt(f.last_seen))}{state}</div>'
+                f'last seen {e(fmt(f.last_seen))}{state}</div>' + plain
                 + (f"<ul>{ev}</ul>" if ev else "") + (f'<ul class="rec">{rec}</ul>' if rec else "")
                 + (f'<div class="rel rule">Related: {rel}</div>' if rel else "") + "</div>")
 
