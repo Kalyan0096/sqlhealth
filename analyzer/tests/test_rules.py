@@ -341,6 +341,8 @@ LAB_DEFECT_RUNS = {
     "47275345812": "Phase 2 lab defects: f4 table lock stalled the workload (f2 starved), "
                    "TopNotes spilled in the baseline (f6), sequential GUID baseline never split (f8)",
     "47281473945": "missing GO after usp_TouchStock: Lab.Switches never created, workload died at start",
+    "47287086613": "f9 RECONFIGURE flushed the plan cache 6 s after f2 sniffed (f2); TOP(@k) sorted all rows "
+                   "with a large grant, so f6 never spilled",
 }
 
 

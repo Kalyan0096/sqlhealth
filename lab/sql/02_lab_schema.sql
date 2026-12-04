@@ -89,16 +89,18 @@ CREATE OR ALTER PROCEDURE Lab.usp_TouchAccount @AccountID int AS
 SET NOCOUNT ON;
 UPDATE Lab.Accounts SET Balance = Balance + 1 WHERE AccountID = @AccountID;
 GO
--- TOP (@k), compiled for k = 20 and serial: a Top-N sort that fits in a tiny grant, so the
--- baseline never touches tempdb. When the app asks for 100,000 rows (f6) the same plan's sort
--- must hold 100,000 rows in that grant and spills.
+-- Ranks the newest @N notes by Body. The plan is always compiled for a 20-row range
+-- (OPTIMIZE FOR), so the sort behind ROW_NUMBER gets a grant sized for ~20 rows: fine for
+-- the baseline's 20, a tempdb spill when the app asks for 100,000 (f6).
+-- (Phase 2 used TOP (@k): SQL Server sorted all 400k rows with a large grant either way.)
 CREATE OR ALTER PROCEDURE Lab.usp_TopNotes @N int AS
 SET NOCOUNT ON;
-DECLARE @k int = @N;
-SELECT COUNT(*) AS N, MAX(t.Body) AS B
-FROM (SELECT TOP (@k) NoteID, Body FROM Lab.Notes ORDER BY Body DESC) AS t
+DECLARE @from int = (SELECT MAX(NoteID) FROM Lab.Notes) - @N;
+SELECT MAX(t.rn) AS N, MAX(t.Body) AS B
+FROM (SELECT Body, ROW_NUMBER() OVER (ORDER BY Body DESC) AS rn
+      FROM Lab.Notes WHERE NoteID > @from) AS t
 -- Lab only: stop memory grant feedback from resizing the grant, so the spill stays visible.
-OPTION (OPTIMIZE FOR (@k = 20), MAXDOP 1, USE HINT ('DISABLE_ROW_MODE_MEMORY_GRANT_FEEDBACK'));
+OPTION (OPTIMIZE FOR (@from = 399980), MAXDOP 1, USE HINT ('DISABLE_ROW_MODE_MEMORY_GRANT_FEEDBACK'));
 GO
 CREATE OR ALTER PROCEDURE Lab.usp_RecentNotes @Days int AS
 SET NOCOUNT ON;

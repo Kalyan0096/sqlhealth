@@ -41,8 +41,10 @@ step "4. Check before faults"
 ./run_sql.sh sql/m3_check.sql > results/02_check_before_faults.txt 2>&1
 
 step "5. Inject faults"
-{ for f in f1_missing_index f2_param_sniffing f3_stale_stats f4_blocking f5_implicit_conversion f6_spill \
-           f7_index_hygiene f8_fragmentation f9_config_change f10_deploy; do ./inject.sh "$f"; done; } \
+# f9 first: RECONFIGURE of max server memory flushes the whole plan cache, which would throw
+# away f2's sniffed plan seconds after it was compiled (run 47287086613).
+{ for f in f9_config_change f1_missing_index f2_param_sniffing f3_stale_stats f4_blocking f5_implicit_conversion \
+           f6_spill f7_index_hygiene f8_fragmentation f10_deploy; do ./inject.sh "$f"; done; } \
   2>&1 | tee results/03_inject.txt
 
 step "6. Let the workload run on the faulty lab"

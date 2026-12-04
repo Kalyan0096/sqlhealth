@@ -54,7 +54,7 @@ ssh -N -L 1433:localhost:1433 youruser@VM_IP
 | f3_stale_stats | 3 Stale statistics |
 | f4_blocking | 6 Blocking, 9 Wait-stat shift (table lock on Lab.Stock, 3 victim sessions; the main workload is untouched) |
 | f5_implicit_conversion | 5 Implicit conversion (app sends nvarchar to a SQL-collation varchar column) |
-| f6_spill | 7 Memory grant / tempdb spill (serial Top-N sort compiled for 20 rows, asked for 100,000) |
+| f6_spill | 7 Memory grant / tempdb spill (ROW_NUMBER sort compiled for a 20-row range, asked for 100,000) |
 | f7_index_hygiene | 8 Index hygiene: duplicate key + write-only index on Lab.Accounts |
 | f8_fragmentation | 8 Index hygiene: 100k random GUIDs into a full random-GUID Lab.GuidTable |
 | f9_config_change | 10 Configuration change (max server memory → 2048 MB) |
