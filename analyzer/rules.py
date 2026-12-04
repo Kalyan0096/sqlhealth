@@ -434,9 +434,12 @@ def _regression_findings(ctx, db, qid, q, series, regressed, stale_by_table, mi_
         f.recommendation.append("See the Parameter sniffing finding for the lasting fix.")
     if "deploy" in causes:
         f.recommendation.append("See the Schema change / deploy finding: compare the old and new code.")
-    if not causes:
-        f.recommendation.append(f"Compare plan {good[0] if good else '?'} with plan {worst['pid']} in Query Store "
+    if not causes and good:
+        f.recommendation.append(f"Compare plan {good[0]} with plan {worst['pid']} in Query Store "
                                 "(Regressed Queries report) to see what changed.")
+    elif not causes:
+        f.recommendation.append(f"Same plan {worst['pid']}, more work per call: check whether the parameters or "
+                                "data volume changed, and see the related findings for a cause.")
     f.data = dict(db=db, query_id=qid, causes=causes, plans=[r["pid"] for r in regressed], good_plans=good,
                   extra_s_per_hour=extra_s_per_hour, tables=sorted(tables))
     out = [f]
