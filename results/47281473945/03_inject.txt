@@ -1,0 +1,72 @@
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f1 injected 2026-12-04 06:48:28.1071301
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+Object 'Lab.usp_GetOrdersByCustomer' was successfully marked for recompilation.
+Orders Total AnyNote
+------ ----- -------
+400000 198996000.00 synthetic                                                                                                                                                                                               
+
+(1 rows affected)
+status at_utc
+------ ------
+f2 injected 2026-12-04 06:48:28.4391616
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(300000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f3 injected 2026-12-04 06:48:32.5385700
+
+(1 rows affected)
+Blocking session started for 3 minutes, 3 victim sessions for 4 (logs/f4_blocking*.log)
+Changed database context to 'WideWorldImporters'.
+Msg 208, Level 16, State 1, Server 863f56ea9875, Line 5
+Invalid object name 'Lab.Switches'.
+Changed database context to 'WideWorldImporters'.
+Msg 208, Level 16, State 1, Server 863f56ea9875, Line 5
+Invalid object name 'Lab.Switches'.
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f7 injected 2026-12-04 06:48:33.2117156
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(100000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f8 injected 2026-12-04 06:48:34.1928134
+
+(1 rows affected)
+Changed database context to 'master'.
+Configuration option 'max server memory (MB)' changed from 2147483647 to 2048. Run the RECONFIGURE statement to install.
+
+(1 rows affected)
+status at_utc
+------ ------
+f9 injected 2026-12-04 06:48:34.2904589
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f10 injected 2026-12-04 06:48:34.3650827
+
+(1 rows affected)

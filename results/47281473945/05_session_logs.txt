@@ -1,0 +1,35 @@
+==> logs/workload_1.log <==
+Msg 208, Level 16, State 1, Server 863f56ea9875, Procedure Lab.usp_RunWorkload, Line 8
+Invalid object name 'Lab.Switches'.
+
+==> logs/workload_2.log <==
+Msg 208, Level 16, State 1, Server 863f56ea9875, Procedure Lab.usp_RunWorkload, Line 8
+Invalid object name 'Lab.Switches'.
+
+==> logs/workload_3.log <==
+Msg 208, Level 16, State 1, Server 863f56ea9875, Procedure Lab.usp_RunWorkload, Line 8
+Invalid object name 'Lab.Switches'.
+
+==> logs/workload_4.log <==
+Msg 208, Level 16, State 1, Server 863f56ea9875, Procedure Lab.usp_RunWorkload, Line 8
+Invalid object name 'Lab.Switches'.
+
+==> logs/f4_blocking.log <==
+f4 released 2026-12-04 06:51:32.6763448
+
+(1 rows affected)
+
+==> logs/f4_blocking_victim_1.log <==
+Changed database context to 'WideWorldImporters'.
+Msg 2714, Level 16, State 6, Server 863f56ea9875, Procedure Lab.usp_TouchStock, Line 5
+There is already an object named 'Switches' in the database.
+
+==> logs/f4_blocking_victim_2.log <==
+Changed database context to 'WideWorldImporters'.
+Msg 2714, Level 16, State 6, Server 863f56ea9875, Procedure Lab.usp_TouchStock, Line 5
+There is already an object named 'Switches' in the database.
+
+==> logs/f4_blocking_victim_3.log <==
+Changed database context to 'WideWorldImporters'.
+Msg 2714, Level 16, State 6, Server 863f56ea9875, Procedure Lab.usp_TouchStock, Line 5
+There is already an object named 'Switches' in the database.

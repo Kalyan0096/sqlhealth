@@ -1,0 +1,156 @@
+SQL Health Intelligence: findings for /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+Window 2026-12-04 06:28 to 2026-12-04 06:59 UTC, 32 snapshots. 11 new finding(s), 5 standing.
+
+===== What changed (new in this window)
+
+#1 [HIGH] Rule 3 Stale statistics: Lab.Events: 300,000 changes since last update (2 stats objects); automatic
+    updates are off
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:59
+    - IX_Events_Type: last updated 2026-12-04 06:28, modification_counter 0 -> 300,000 (threshold 22,361 for
+      500,000 rows), NORECOMPUTE
+    - PK__Events__7944C8702F9B6A9E: last updated 2026-12-04 06:28, modification_counter 0 -> 300,000
+      (threshold 22,361 for 500,000 rows), NORECOMPUTE
+    - Table rows 200,000 -> 500,000 in the window.
+    - Crossed the auto-update threshold at 2026-12-04 06:48.
+    > UPDATE STATISTICS Lab.Events WITH FULLSCAN;  -- or a large SAMPLE on big tables
+    > Running UPDATE STATISTICS without NORECOMPUTE also clears the flag, so automatic updates resume
+      (PK__Events__7944C8702F9B6A9E, IX_Events_Type).
+
+#2 [HIGH] Rule 6 Blocking: Session 92 blocked 3 sessions for up to 127 s (LCK_M_IX) while holding an open
+    transaction on Lab.Stock (no longer active)
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:50
+    - Seen in 3 snapshots from 2026-12-04 06:48 to 2026-12-04 06:50; the longest wait means it started about
+      2026-12-04 06:48.
+    - Head blocker 92: status running, 1 open transaction(s), command WAITFOR, wait WAITFOR, program 'SQLCMD',
+      current statement: WAITFOR DELAY '?';
+    - Blocked work: Lab.usp_TouchStock; waiting on OBJECT: 5:2011154210:0 = Lab.Stock.
+    - Query Store Lock waits in those intervals: Lab.usp_TouchStock 534 s; query 42098 15 s
+    > The head session waited (WAITFOR) inside an open transaction. Find the caller ('SQLCMD') and make it
+      commit or roll back before waiting on anything (user input, sleeps, remote calls).
+    > Keep transactions short and avoid table-level lock hints (TABLOCKX) on hot tables.
+    related: #4
+
+#3 [HIGH] Rule 10 Configuration change: max server memory (MB) changed from 2147483647 to 2048 (server has
+    4,916 MB)
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:48
+    - server setting max server memory (MB): 2147483647 -> 2048, first seen at 2026-12-04 06:48.
+    - The buffer pool and memory grants now share 2,048 MB, 42% of the machine's RAM.
+    > To undo: EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE;
+    > Typical setting: total RAM minus 10-20% (at least 4 GB) for the OS and other services.
+    > Find who changed it (default trace / audit) and record the intended value.
+
+#4 [HIGH] Rule 9 Wait-stat shift: Lock waits rose to 539 s per minute (baseline p95 0.2 s/min), mostly
+    LCK_M_IX, LCK_M_IS, LCK_M_X (no longer active)
+    first seen 2026-12-04 06:49, last seen 2026-12-04 06:51
+    - Server wait counters diffed between snapshots: 2 interval(s) above 5x baseline from 2026-12-04 06:49 to
+      2026-12-04 06:51; total 544 s of extra waiting.
+    - Matches blocking by session 92 (2026-12-04 06:48): lock waits are counted when each blocked request
+      finally gets its lock.
+    > See the linked Blocking finding.
+    related: #2
+
+#5 [MEDIUM] Rule 11 Schema change / deploy: Lab.Accounts index IX_Accounts_Balance created; index
+    IX_Accounts_Code_Dup created at 2026-12-04 06:48
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:48
+    - altered: change time 2026-12-04 06:48, first seen in the snapshot at 2026-12-04 06:48.
+    - index IX_Accounts_Balance created (Balance): change time 2026-12-04 06:48, first seen in the snapshot at
+      2026-12-04 06:48.
+    - index IX_Accounts_Code_Dup created (AccountCode): change time 2026-12-04 06:48, first seen in the
+      snapshot at 2026-12-04 06:48.
+    > See the linked findings: they start with this change.
+    related: #6
+
+#6 [MEDIUM] Rule 8 Index hygiene: Duplicate index on Lab.Accounts: IX_Accounts_Code (AccountCode) repeats
+    IX_Accounts_Code_Dup (AccountCode)
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:59
+    - IX_Accounts_Code: keys (AccountCode), 1 reads, 0 writes since tracking began
+    - IX_Accounts_Code_Dup: keys (AccountCode), 0 reads, 0 writes since tracking began; created 2026-12-04
+      06:48
+    - Every write to the table maintains both; the optimizer needs only one.
+    > DROP INDEX IX_Accounts_Code_Dup ON Lab.Accounts;  -- after checking its INCLUDE columns and that no
+      query hints it by name
+    related: #5
+
+#7 [MEDIUM] Rule 8 Index hygiene: Fragmented index Lab.GuidTable.PK_GuidTable: 87% logical fragmentation over
+    4,602 pages
+    first seen 2026-12-04 06:51, last seen 2026-12-04 06:59
+    - dm_db_index_physical_stats (LIMITED): 0.2% / 1,564 pages at 2026-12-04 06:28 -> 87.2% / 4,602 pages at
+      2026-12-04 06:56.
+    - Pages grew much faster than a sequential load would: page splits from inserts into the middle of the
+      index (random keys such as NEWID()).
+    > ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD;  -- REORGANIZE is enough below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#8 [LOW] Rule 11 Schema change / deploy: Sales.Orders index FK_Sales_Orders_CustomerID dropped at 2026-12-04
+    06:48
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:48
+    - altered: change time 2026-12-04 06:48, first seen in the snapshot at 2026-12-04 06:48.
+    - index FK_Sales_Orders_CustomerID dropped (CustomerID): change time 2026-12-04 06:48, first seen in the
+      snapshot at 2026-12-04 06:48.
+
+#9 [LOW] Rule 11 Schema change / deploy: Lab.usp_RecentNotes code changed at 2026-12-04 06:48
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:48
+    - code changed: change time 2026-12-04 06:48, first seen in the snapshot at 2026-12-04 06:48.
+    > Not enough executions yet to compare before and after.
+
+#10 [LOW] Rule 4 Missing index: Covering index suggestion: Lab.OrdersSkew (CustomerID) INCLUDE (Amount,
+    Notes), estimated impact 99%
+    first seen 2026-12-04 06:48, last seen 2026-12-04 06:59
+    - sys.dm_db_missing_index_* first seen 2026-12-04 06:48: 1 seeks/scans would have used it, avg cost 22.73.
+    - An index already leads on CustomerID: IX_OrdersSkew_Customer. The optimizer wants the extra columns
+      included, or chose not to use it.
+    > Check whether widening IX_OrdersSkew_Customer with INCLUDE (Amount, Notes) is worth the write cost;
+      first look for a plan-choice problem (rule 2).
+
+#11 [LOW] Rule 11 Schema change / deploy: Lab.Switches created at 2026-12-04 06:51
+    first seen 2026-12-04 06:51, last seen 2026-12-04 06:51
+    - created: change time 2026-12-04 06:51, first seen in the snapshot at 2026-12-04 06:51.
+
+===== Standing issues (already present at the start of the window)
+
+#12 [LOW] Rule 8 Index hygiene: Overlapping index on Sales.OrderLines: IX_Sales_OrderLines_AllocatedStockItems
+    (StockItemID) is a left prefix of IX_Sales_OrderLines_Perf_20160301_02 (StockItemID, PickingCompletedWhen)
+    first seen 2026-12-04 06:28, last seen 2026-12-04 06:59
+    - IX_Sales_OrderLines_AllocatedStockItems: keys (StockItemID), 0 reads, 0 writes since tracking began
+    - IX_Sales_OrderLines_Perf_20160301_02: keys (StockItemID,PickingCompletedWhen), 0 reads, 0 writes since
+      tracking began
+    - Every write to the table maintains both; the optimizer needs only one.
+    > DROP INDEX IX_Sales_OrderLines_AllocatedStockItems ON Sales.OrderLines;  -- after checking its INCLUDE
+      columns and that no query hints it by name
+
+#13 [LOW] Rule 8 Index hygiene: Fragmented index Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_01: 62%
+    logical fragmentation over 1,220 pages
+    first seen 2026-12-04 06:28, last seen 2026-12-04 06:59
+    - dm_db_index_physical_stats (LIMITED): 62.3% / 1,220 pages at 2026-12-04 06:28 -> 62.3% / 1,220 pages at
+      2026-12-04 06:56.
+    > ALTER INDEX IX_Sales_OrderLines_Perf_20160301_01 ON Sales.OrderLines REBUILD;  -- REORGANIZE is enough
+      below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#14 [LOW] Rule 8 Index hygiene: Fragmented index Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_02: 99%
+    logical fragmentation over 1,240 pages
+    first seen 2026-12-04 06:28, last seen 2026-12-04 06:59
+    - dm_db_index_physical_stats (LIMITED): 98.8% / 1,240 pages at 2026-12-04 06:28 -> 98.8% / 1,240 pages at
+      2026-12-04 06:56.
+    > ALTER INDEX IX_Sales_OrderLines_Perf_20160301_02 ON Sales.OrderLines REBUILD;  -- REORGANIZE is enough
+      below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#15 [LOW] Rule 8 Index hygiene: Fragmented index Sales.Invoices.PK_Sales_Invoices: 86% logical fragmentation
+    over 11,357 pages
+    first seen 2026-12-04 06:28, last seen 2026-12-04 06:59
+    - dm_db_index_physical_stats (LIMITED): 85.6% / 11,357 pages at 2026-12-04 06:28 -> 85.6% / 11,357 pages
+      at 2026-12-04 06:56.
+    > ALTER INDEX PK_Sales_Invoices ON Sales.Invoices REBUILD;  -- REORGANIZE is enough below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#16 [LOW] Rule 10 Configuration change: cost threshold for parallelism is still the default 5, so cheap
+    queries go parallel
+    first seen 2026-12-04 06:28, last seen 2026-12-04 06:59
+    - sys.configurations value_in_use = 5 for the whole window.
+    > Start around 50 and tune from Query Store CXPACKET/CXCONSUMER waits.
+

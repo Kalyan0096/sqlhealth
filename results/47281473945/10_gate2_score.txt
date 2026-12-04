@@ -1,0 +1,41 @@
+Gate 2 score: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+Window 2026-12-04 06:28 to 2026-12-04 06:59, 11 new findings, 5 standing (standing ones are not scored).
+
+  fault                  injected          rule                     result finding
+  f1_missing_index       2026-12-04 06:48  4 Missing index          MISS
+  f1_missing_index       2026-12-04 06:48  1 Plan regression        MISS
+  f2_param_sniffing      2026-12-04 06:48  2 Parameter sniffing     MISS
+  f2_param_sniffing      2026-12-04 06:48  1 Plan regression        MISS
+  f3_stale_stats         2026-12-04 06:48  3 Stale statistics       HIT    #1 Lab.Events: 300,000 changes since last update (2 stats objects); a
+  f4_blocking            2026-12-04 06:48  6 Blocking               HIT    #2 Session 92 blocked 3 sessions for up to 127 s (LCK_M_IX) while hol
+  f4_blocking            2026-12-04 06:48  9 Wait-stat shift        HIT    #4 Lock waits rose to 539 s per minute (baseline p95 0.2 s/min), most
+  f7_index_hygiene       2026-12-04 06:48  8 Index hygiene          HIT    #6 Duplicate index on Lab.Accounts: IX_Accounts_Code (AccountCode) re
+  f7_index_hygiene       2026-12-04 06:48  8 Index hygiene          MISS
+  f8_fragmentation       2026-12-04 06:48  8 Index hygiene          HIT    #7 Fragmented index Lab.GuidTable.PK_GuidTable: 87% logical fragmenta
+  f9_config_change       2026-12-04 06:48  10 Configuration change  HIT    #3 max server memory (MB) changed from 2147483647 to 2048 (server has
+  f10_deploy             2026-12-04 06:48  11 Schema change / deplo HIT    #9 Lab.usp_RecentNotes code changed at 2026-12-04 06:48
+
+  explained  #5 rule 11 Lab.Accounts index IX_Accounts_Balance created; index IX_Accounts_Code  (linked to #6)
+  FALSE POS  #8 rule 11 Sales.Orders index FK_Sales_Orders_CustomerID dropped at 2026-12-04 06:48
+  FALSE POS  #10 rule 4 Covering index suggestion: Lab.OrdersSkew (CustomerID) INCLUDE (Amount, Notes), 
+  FALSE POS  #11 rule 11 Lab.Switches created at 2026-12-04 06:51
+
+  Time to detect (data cut off minute by minute after injection):
+    f9_config_change       rule 10: 0 min
+    f10_deploy             rule 11: 0 min
+    f3_stale_stats         rule 3: 0 min
+    f4_blocking            rule 6: 0 min
+    f7_index_hygiene       rule 8: 0 min
+    f4_blocking            rule 9: 1 min
+    f8_fragmentation       rule 8: 3 min
+    f1_missing_index       rule 4: not detected before 2026-12-04 06:59
+    f1_missing_index       rule 1: not detected before 2026-12-04 06:59
+    f2_param_sniffing      rule 2: not detected before 2026-12-04 06:59
+    f2_param_sniffing      rule 1: not detected before 2026-12-04 06:59
+    f7_index_hygiene       rule 8: not detected before 2026-12-04 06:59
+
+  Baseline only (cut off at 2026-12-04 06:48:27, 20 snapshots): 0 new findings
+
+  Recall 7/12, false positives 3, baseline new findings 0: FAIL
+
+GATE 2: FAIL
