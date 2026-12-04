@@ -1,0 +1,136 @@
+Unable to find image 'mcr.microsoft.com/mssql/server:2022-latest' locally
+2022-latest: Pulling from mssql/server
+0383c74db29f: Pulling fs layer
+b30baa8eef67: Pulling fs layer
+3c68a67b92bc: Pulling fs layer
+b30baa8eef67: Download complete
+0383c74db29f: Download complete
+b30baa8eef67: Pull complete
+3c68a67b92bc: Download complete
+3c68a67b92bc: Pull complete
+0383c74db29f: Pull complete
+Digest: sha256:4525e3efac9f3e241cb003bb2ff2a82818b502f37e12049d788b1a9fa7e13b7f
+Status: Downloaded newer image for mcr.microsoft.com/mssql/server:2022-latest
+d25e9b74c32340f8484aec5228753783f96f455f4ea9ff4506a865bdef0d7a0d
+>> Waiting for SQL Server...
+Microsoft SQL Server 2022 (RTM-CU28) (KB5125472) - 16.0.4325.4 (X64) 
+	Nov  4 2026 14:09:11 
+	Copyright (C) 2022 Microsoft Corporation
+	Developer Edition (64-bit) on Linux (Ubuntu 22.04.5 LTS) <X64>                                                                                                      
+
+(1 rows affected)
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0 82 121.2M  82 100.1M   0      0 88.53M      0   00:01   00:01         100.1M100 121.2M 100 121.2M   0      0 92.74M      0   00:01   00:01         100.1M100 121.2M 100 121.2M   0      0 92.74M      0   00:01   00:01         100.1M100 121.2M 100 121.2M   0      0 92.73M      0   00:01   00:01         100.1M
+10 percent processed.
+20 percent processed.
+30 percent processed.
+Processed 1464 pages for database 'WideWorldImporters', file 'WWI_Primary' on file 1.
+Processed 53104 pages for database 'WideWorldImporters', file 'WWI_UserData' on file 1.
+Processed 66 pages for database 'WideWorldImporters', file 'WWI_Log' on file 1.
+Processed 3862 pages for database 'WideWorldImporters', file 'WWI_InMemory_Data_1' on file 1.
+Converting database 'WideWorldImporters' from version 852 to the current version 957.
+Database 'WideWorldImporters' running the upgrade step from version 852 to version 853.
+Database 'WideWorldImporters' running the upgrade step from version 853 to version 854.
+Database 'WideWorldImporters' running the upgrade step from version 854 to version 855.
+Database 'WideWorldImporters' running the upgrade step from version 855 to version 856.
+Database 'WideWorldImporters' running the upgrade step from version 856 to version 857.
+Database 'WideWorldImporters' running the upgrade step from version 857 to version 858.
+Database 'WideWorldImporters' running the upgrade step from version 858 to version 859.
+Database 'WideWorldImporters' running the upgrade step from version 859 to version 860.
+Database 'WideWorldImporters' running the upgrade step from version 860 to version 861.
+Database 'WideWorldImporters' running the upgrade step from version 861 to version 862.
+Database 'WideWorldImporters' running the upgrade step from version 862 to version 863.
+Database 'WideWorldImporters' running the upgrade step from version 863 to version 864.
+Database 'WideWorldImporters' running the upgrade step from version 864 to version 865.
+Database 'WideWorldImporters' running the upgrade step from version 865 to version 866.
+Database 'WideWorldImporters' running the upgrade step from version 866 to version 867.
+Database 'WideWorldImporters' running the upgrade step from version 867 to version 868.
+Database 'WideWorldImporters' running the upgrade step from version 868 to version 869.
+Database 'WideWorldImporters' running the upgrade step from version 869 to version 875.
+Database 'WideWorldImporters' running the upgrade step from version 875 to version 876.
+Database 'WideWorldImporters' running the upgrade step from version 876 to version 877.
+Database 'WideWorldImporters' running the upgrade step from version 877 to version 878.
+Database 'WideWorldImporters' running the upgrade step from version 878 to version 879.
+Database 'WideWorldImporters' running the upgrade step from version 879 to version 880.
+Database 'WideWorldImporters' running the upgrade step from version 880 to version 881.
+Database 'WideWorldImporters' running the upgrade step from version 881 to version 882.
+Database 'WideWorldImporters' running the upgrade step from version 882 to version 883.
+Database 'WideWorldImporters' running the upgrade step from version 883 to version 884.
+Database 'WideWorldImporters' running the upgrade step from version 884 to version 885.
+Database 'WideWorldImporters' running the upgrade step from version 885 to version 886.
+Database 'WideWorldImporters' running the upgrade step from version 886 to version 887.
+Database 'WideWorldImporters' running the upgrade step from version 887 to version 888.
+Database 'WideWorldImporters' running the upgrade step from version 888 to version 889.
+Database 'WideWorldImporters' running the upgrade step from version 889 to version 890.
+Database 'WideWorldImporters' running the upgrade step from version 890 to version 891.
+Database 'WideWorldImporters' running the upgrade step from version 891 to version 892.
+Database 'WideWorldImporters' running the upgrade step from version 892 to version 893.
+Database 'WideWorldImporters' running the upgrade step from version 893 to version 894.
+Database 'WideWorldImporters' running the upgrade step from version 894 to version 895.
+Database 'WideWorldImporters' running the upgrade step from version 895 to version 896.
+Database 'WideWorldImporters' running the upgrade step from version 896 to version 897.
+Database 'WideWorldImporters' running the upgrade step from version 897 to version 898.
+Database 'WideWorldImporters' running the upgrade step from version 898 to version 899.
+Database 'WideWorldImporters' running the upgrade step from version 899 to version 900.
+Database 'WideWorldImporters' running the upgrade step from version 900 to version 901.
+Database 'WideWorldImporters' running the upgrade step from version 901 to version 902.
+Database 'WideWorldImporters' running the upgrade step from version 902 to version 903.
+Database 'WideWorldImporters' running the upgrade step from version 903 to version 904.
+Database 'WideWorldImporters' running the upgrade step from version 904 to version 905.
+Database 'WideWorldImporters' running the upgrade step from version 905 to version 906.
+Database 'WideWorldImporters' running the upgrade step from version 906 to version 907.
+Database 'WideWorldImporters' running the upgrade step from version 907 to version 908.
+Database 'WideWorldImporters' running the upgrade step from version 908 to version 909.
+Database 'WideWorldImporters' running the upgrade step from version 909 to version 910.
+Database 'WideWorldImporters' running the upgrade step from version 910 to version 911.
+Database 'WideWorldImporters' running the upgrade step from version 911 to version 912.
+Database 'WideWorldImporters' running the upgrade step from version 912 to version 913.
+Database 'WideWorldImporters' running the upgrade step from version 913 to version 914.
+Database 'WideWorldImporters' running the upgrade step from version 914 to version 915.
+Database 'WideWorldImporters' running the upgrade step from version 915 to version 916.
+Database 'WideWorldImporters' running the upgrade step from version 916 to version 917.
+Database 'WideWorldImporters' running the upgrade step from version 917 to version 918.
+Database 'WideWorldImporters' running the upgrade step from version 918 to version 919.
+Database 'WideWorldImporters' running the upgrade step from version 919 to version 920.
+Database 'WideWorldImporters' running the upgrade step from version 920 to version 921.
+Database 'WideWorldImporters' running the upgrade step from version 921 to version 922.
+Database 'WideWorldImporters' running the upgrade step from version 922 to version 923.
+Database 'WideWorldImporters' running the upgrade step from version 923 to version 924.
+Database 'WideWorldImporters' running the upgrade step from version 924 to version 925.
+Database 'WideWorldImporters' running the upgrade step from version 925 to version 926.
+Database 'WideWorldImporters' running the upgrade step from version 926 to version 927.
+Database 'WideWorldImporters' running the upgrade step from version 927 to version 928.
+Database 'WideWorldImporters' running the upgrade step from version 928 to version 929.
+Database 'WideWorldImporters' running the upgrade step from version 929 to version 930.
+Database 'WideWorldImporters' running the upgrade step from version 930 to version 931.
+Database 'WideWorldImporters' running the upgrade step from version 931 to version 932.
+Database 'WideWorldImporters' running the upgrade step from version 932 to version 933.
+Database 'WideWorldImporters' running the upgrade step from version 933 to version 934.
+Database 'WideWorldImporters' running the upgrade step from version 934 to version 935.
+Database 'WideWorldImporters' running the upgrade step from version 935 to version 936.
+Database 'WideWorldImporters' running the upgrade step from version 936 to version 937.
+Database 'WideWorldImporters' running the upgrade step from version 937 to version 938.
+Database 'WideWorldImporters' running the upgrade step from version 938 to version 939.
+Database 'WideWorldImporters' running the upgrade step from version 939 to version 940.
+Database 'WideWorldImporters' running the upgrade step from version 940 to version 941.
+Database 'WideWorldImporters' running the upgrade step from version 941 to version 942.
+Database 'WideWorldImporters' running the upgrade step from version 942 to version 943.
+Database 'WideWorldImporters' running the upgrade step from version 943 to version 944.
+Database 'WideWorldImporters' running the upgrade step from version 944 to version 945.
+Database 'WideWorldImporters' running the upgrade step from version 945 to version 946.
+Database 'WideWorldImporters' running the upgrade step from version 946 to version 947.
+Database 'WideWorldImporters' running the upgrade step from version 947 to version 948.
+Database 'WideWorldImporters' running the upgrade step from version 948 to version 949.
+Database 'WideWorldImporters' running the upgrade step from version 949 to version 950.
+Database 'WideWorldImporters' running the upgrade step from version 950 to version 951.
+Database 'WideWorldImporters' running the upgrade step from version 951 to version 952.
+Database 'WideWorldImporters' running the upgrade step from version 952 to version 953.
+Database 'WideWorldImporters' running the upgrade step from version 953 to version 954.
+Database 'WideWorldImporters' running the upgrade step from version 954 to version 955.
+Database 'WideWorldImporters' running the upgrade step from version 955 to version 956.
+Database 'WideWorldImporters' running the upgrade step from version 956 to version 957.
+100 percent processed.
+RESTORE DATABASE successfully processed 58496 pages in 1.776 seconds (257.316 MB/sec).
+>> Done. Next: ./run_sql.sh sql/01_configure.sql

@@ -1,0 +1,49 @@
+==> logs/workload_1.log <==
+calls_made
+----------
+27104
+
+==> logs/workload_2.log <==
+calls_made
+----------
+27363
+
+==> logs/workload_3.log <==
+calls_made
+----------
+27142
+
+==> logs/workload_4.log <==
+calls_made
+----------
+27156
+
+==> logs/f4_blocking.log <==
+f4 released 2026-12-04 09:25:37.2635204
+
+(1 rows affected)
+
+==> logs/f4_blocking_canary.log <==
+status
+------
+canary victim done
+
+==> logs/f4_blocking_victim_1.log <==
+victim_calls
+------------
+288
+
+==> logs/f4_blocking_victim_2.log <==
+victim_calls
+------------
+297
+
+==> logs/f4_blocking_victim_3.log <==
+victim_calls
+------------
+298
+
+==> logs/canary_queries.log <==
+c
+-
+0

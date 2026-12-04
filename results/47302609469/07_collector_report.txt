@@ -1,0 +1,233 @@
+M4 collector report: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+
+--- 1. Snapshots
+  snapshots  first_utc            last_utc             login          version      failed_queries
+  32         2026-12-04 09:02:34  2026-12-04 09:33:39  shi_collector  16.0.4325.4  3             
+
+--- 2. Query runs by status
+  query_name         status  runs  rows_written  avg_ms  sample_error                                                
+  blocking           ok      32    15            8                                                                   
+  db_info            ok      32    32            7                                                                   
+  db_scoped_config   ok      32    1088          4                                                                   
+  index_frag         error   3     0             5038    error 1222: Lock request time out period exceeded.DB-Lib err
+  index_frag         ok      6     302           16                                                                  
+  indexes            ok      32    5164          149                                                                 
+  missing_indexes    ok      32    56            5                                                                   
+  objects            ok      32    3584          18                                                                  
+  partition_stats    ok      32    5100          21                                                                  
+  qs_intervals       ok      32    134           5                                                                   
+  qs_plans           ok      32    8043          433                                                                 
+  qs_queries         ok      32    7771          76                                                                  
+  qs_runtime_stats   ok      32    11354         42                                                                  
+  qs_wait_stats      ok      32    4555          19                                                                  
+  server_config      ok      32    3104          4                                                                   
+  server_info        ok      32    32            1                                                                   
+  stats_meta         ok      32    7480          178                                                                 
+  stats_props_probe  ok      32    0             22                                                                  
+  wait_stats         ok      32    4600          4                                                                   
+
+--- 3. Repository size by table
+  table_name        rows_
+  blocking          15   
+  db_info           32   
+  db_scoped_config  1088 
+  index_frag        302  
+  indexes           5164 
+  lab_fault_log     10   
+  missing_indexes   56   
+  objects           3584 
+  partition_stats   5100 
+  qs_intervals      21   
+  qs_plans          929  
+  qs_queries        807  
+  qs_runtime_stats  1306 
+  qs_wait_stats     295  
+  query_runs        553  
+  server_config     3104 
+  server_info       32   
+  snapshots         32   
+  stats_meta        7480 
+  wait_stats        4600 
+
+--- 4. Lab ground truth (Lab.FaultLog, exported by sa)
+  fault                   action  at_utc             
+  f9_config_change        inject  2026-12-04 09:22:35
+  f1_missing_index        inject  2026-12-04 09:22:35
+  f2_param_sniffing       inject  2026-12-04 09:22:36
+  f3_stale_stats          inject  2026-12-04 09:22:37
+  f5_implicit_conversion  inject  2026-12-04 09:22:37
+  f4_blocking             inject  2026-12-04 09:22:37
+  f6_spill                inject  2026-12-04 09:22:37
+  f7_index_hygiene        inject  2026-12-04 09:22:38
+  f8_fragmentation        inject  2026-12-04 09:22:39
+  f10_deploy              inject  2026-12-04 09:22:39
+
+--- 5. Lab procs per Query Store interval and plan (M5 input)
+  proc                       interval_utc         plan_id  shape             execs  avg_reads  avg_ms 
+  usp_EventsByType           2026-12-04 09:00:00  618      6e277bcfd8caa8e3  2493   3,084.0    14.8   
+  usp_EventsByType           2026-12-04 09:00:00  626      a80603027cf8e68b  304    2.0        0.1    
+  usp_EventsByType           2026-12-04 09:05:00  618      6e277bcfd8caa8e3  4259   3,084.0    15.0   
+  usp_EventsByType           2026-12-04 09:05:00  626      a80603027cf8e68b  493    2.0        0.1    
+  usp_EventsByType           2026-12-04 09:10:00  618      6e277bcfd8caa8e3  4287   3,084.0    14.8   
+  usp_EventsByType           2026-12-04 09:10:00  626      a80603027cf8e68b  496    2.0        0.1    
+  usp_EventsByType           2026-12-04 09:15:00  618      6e277bcfd8caa8e3  4371   3,084.0    15.1   
+  usp_EventsByType           2026-12-04 09:15:00  626      a80603027cf8e68b  485    2.0        0.1    
+  usp_EventsByType           2026-12-04 09:20:00  618      6e277bcfd8caa8e3  2248   3,084.0    14.8   
+  usp_EventsByType           2026-12-04 09:20:00  626      a80603027cf8e68b  259    2.0        0.1    
+  usp_EventsByType           2026-12-04 09:20:00  858      a80603027cf8e68b  118    956,804.4  1,002.6
+  usp_EventsByType           2026-12-04 09:20:00  859      ec9ad32af1a6c639  892    8,102.0    43.5   
+  usp_EventsByType           2026-12-04 09:25:00  858      a80603027cf8e68b  227    956,801.0  957.5  
+  usp_EventsByType           2026-12-04 09:25:00  859      ec9ad32af1a6c639  1965   8,102.0    41.2   
+  usp_EventsByType           2026-12-04 09:30:00  858      a80603027cf8e68b  90     956,801.0  916.1  
+  usp_EventsByType           2026-12-04 09:30:00  859      ec9ad32af1a6c639  869    8,102.0    40.1   
+  usp_GetOrdersByCustomer    2026-12-04 09:00:00  616      857a9be75cdae7c8  4545   99.6       0.2    
+  usp_GetOrdersByCustomer    2026-12-04 09:05:00  616      857a9be75cdae7c8  7627   99.5       0.2    
+  usp_GetOrdersByCustomer    2026-12-04 09:10:00  616      857a9be75cdae7c8  7875   98.9       0.2    
+  usp_GetOrdersByCustomer    2026-12-04 09:15:00  616      857a9be75cdae7c8  7703   98.3       0.2    
+  usp_GetOrdersByCustomer    2026-12-04 09:20:00  616      857a9be75cdae7c8  3918   98.2       0.2    
+  usp_GetOrdersByCustomer    2026-12-04 09:20:00  854      9397d0a54ed13dbb  1617   29,652.0   52.7   
+  usp_GetOrdersByCustomer    2026-12-04 09:25:00  854      9397d0a54ed13dbb  3410   29,652.0   52.1   
+  usp_GetOrdersByCustomer    2026-12-04 09:30:00  854      9397d0a54ed13dbb  1505   29,652.0   51.5   
+  usp_RecentNotes            2026-12-04 09:00:00  627      b6d3e379938bc347  272    16.1       0.6    
+  usp_RecentNotes            2026-12-04 09:05:00  627      b6d3e379938bc347  478    15.3       0.6    
+  usp_RecentNotes            2026-12-04 09:10:00  627      b6d3e379938bc347  465    15.6       0.6    
+  usp_RecentNotes            2026-12-04 09:15:00  627      b6d3e379938bc347  446    16.1       0.7    
+  usp_RecentNotes            2026-12-04 09:20:00  627      b6d3e379938bc347  224    15.5       0.6    
+  usp_RecentNotes            2026-12-04 09:20:00  870      840412a9a69dfffa  65     798.0      81.7   
+  usp_RecentNotes            2026-12-04 09:25:00  870      840412a9a69dfffa  188    798.0      82.1   
+  usp_RecentNotes            2026-12-04 09:30:00  870      840412a9a69dfffa  88     798.0      83.1   
+  usp_SalesOrdersByCustomer  2026-12-04 09:00:00  617      903068b492b81723  2794   228.5      0.2    
+  usp_SalesOrdersByCustomer  2026-12-04 09:05:00  617      903068b492b81723  4921   219.7      0.2    
+  usp_SalesOrdersByCustomer  2026-12-04 09:10:00  617      903068b492b81723  4757   224.1      0.2    
+  usp_SalesOrdersByCustomer  2026-12-04 09:15:00  617      903068b492b81723  4803   221.1      0.2    
+  usp_SalesOrdersByCustomer  2026-12-04 09:20:00  617      903068b492b81723  2514   220.3      0.2    
+  usp_SalesOrdersByCustomer  2026-12-04 09:20:00  856      59e18acfbe510179  962    692.0      14.1   
+  usp_SalesOrdersByCustomer  2026-12-04 09:25:00  856      59e18acfbe510179  2140   692.0      13.4   
+  usp_SalesOrdersByCustomer  2026-12-04 09:30:00  856      59e18acfbe510179  891    692.0      13.4   
+  usp_TopNotes               2026-12-04 09:00:00  619      105ff75184f1d3a7  154    3.0        0.0    
+  usp_TopNotes               2026-12-04 09:00:00  621      764fd2d161cecdc8  154    5.0        0.2    
+  usp_TopNotes               2026-12-04 09:05:00  619      105ff75184f1d3a7  210    3.0        0.0    
+  usp_TopNotes               2026-12-04 09:05:00  621      764fd2d161cecdc8  210    5.0        0.2    
+  usp_TopNotes               2026-12-04 09:10:00  619      105ff75184f1d3a7  222    3.0        0.0    
+  usp_TopNotes               2026-12-04 09:10:00  621      764fd2d161cecdc8  222    5.0        0.2    
+  usp_TopNotes               2026-12-04 09:15:00  619      105ff75184f1d3a7  236    3.0        0.0    
+  usp_TopNotes               2026-12-04 09:15:00  621      764fd2d161cecdc8  236    5.0        0.2    
+  usp_TopNotes               2026-12-04 09:20:00  619      105ff75184f1d3a7  161    3.0        0.0    
+  usp_TopNotes               2026-12-04 09:20:00  621      764fd2d161cecdc8  161    1,883.5    325.0  
+  usp_TopNotes               2026-12-04 09:25:00  619      105ff75184f1d3a7  108    3.0        0.0    
+  usp_TopNotes               2026-12-04 09:25:00  621      764fd2d161cecdc8  107    5,812.5    983.4  
+  usp_TopNotes               2026-12-04 09:30:00  619      105ff75184f1d3a7  38     3.0        0.0    
+  usp_TopNotes               2026-12-04 09:30:00  621      764fd2d161cecdc8  39     5,813.1    1,001.7
+  usp_TouchAccount           2026-12-04 09:00:00  623      e12eecc246108a07  472    6.0        0.1    
+  usp_TouchAccount           2026-12-04 09:05:00  623      e12eecc246108a07  889    6.0        0.1    
+  usp_TouchAccount           2026-12-04 09:10:00  623      e12eecc246108a07  867    6.0        0.1    
+  usp_TouchAccount           2026-12-04 09:15:00  623      e12eecc246108a07  877    6.0        0.1    
+  usp_TouchAccount           2026-12-04 09:20:00  623      e12eecc246108a07  469    6.0        0.1    
+  usp_TouchAccount           2026-12-04 09:20:00  869      7578e1ce5ccac92f  160    20.0       0.2    
+  usp_TouchAccount           2026-12-04 09:25:00  869      7578e1ce5ccac92f  380    17.3       0.2    
+  usp_TouchAccount           2026-12-04 09:30:00  869      7578e1ce5ccac92f  164    15.5       0.1    
+  usp_TouchOrder             2026-12-04 09:00:00  622      06abcf0e03b03265  1075   3.0        0.0    
+  usp_TouchOrder             2026-12-04 09:05:00  622      06abcf0e03b03265  1753   3.0        0.0    
+  usp_TouchOrder             2026-12-04 09:10:00  622      06abcf0e03b03265  1732   3.0        0.0    
+  usp_TouchOrder             2026-12-04 09:15:00  622      06abcf0e03b03265  1743   3.0        0.0    
+  usp_TouchOrder             2026-12-04 09:20:00  622      06abcf0e03b03265  1290   3.0        0.0    
+  usp_TouchOrder             2026-12-04 09:25:00  622      06abcf0e03b03265  813    3.0        0.0    
+  usp_TouchOrder             2026-12-04 09:30:00  622      06abcf0e03b03265  321    3.0        0.0    
+  usp_TouchStock             2026-12-04 09:25:00  868      136313b0551692ae  883    2.0        604.9  
+
+=== Fault evidence (each should show rows)
+
+--- f1 missing index: index list for Sales.Orders, first vs last snapshot
+  snapshot_id  index_name                           key_columns        
+  1            FK_Sales_Orders_ContactPersonID      ContactPersonID    
+  1            FK_Sales_Orders_CustomerID           CustomerID         
+  1            FK_Sales_Orders_PickedByPersonID     PickedByPersonID   
+  1            FK_Sales_Orders_SalespersonPersonID  SalespersonPersonID
+  1            PK_Sales_Orders                      OrderID            
+  32           FK_Sales_Orders_ContactPersonID      ContactPersonID    
+  32           FK_Sales_Orders_PickedByPersonID     PickedByPersonID   
+  32           FK_Sales_Orders_SalespersonPersonID  SalespersonPersonID
+  32           PK_Sales_Orders                      OrderID            
+
+--- f1 missing index: DMV suggestions on Sales.Orders (latest snapshot)
+  equality_columns  inequality_columns  included_columns  user_seeks  user_scans  impact
+  [CustomerID]                          [OrderDate]       3993        0           99.4  
+
+--- f1/f2: plans whose XML carries a missing-index hint
+  object_name                plan_id  missing_indexes                                               operators                                                   
+  usp_EventsByType           618      [{"impact": 98.893, "table": "Lab.Events", "equality": ["Eve  Compute Scalar > Stream Aggregate > Clustered Index Scan(Lab
+  usp_GetOrdersByCustomer    854      [{"impact": 99.323, "table": "Lab.OrdersSkew", "equality": [  Compute Scalar > Stream Aggregate > Parallelism > Compute Sc
+  usp_SalesOrdersByCustomer  856      [{"impact": 99.3591, "table": "Sales.Orders", "equality": ["  Compute Scalar > Stream Aggregate > Clustered Index Scan(Sal
+  usp_EventsByType           859      [{"impact": 98.4675, "table": "Lab.Events", "equality": ["Ev  Compute Scalar > Stream Aggregate > Parallelism > Stream Agg
+
+--- f2 parameter sniffing: plans per Lab proc
+  object_name                plans  shapes  shape_summary                    parameter_names
+  usp_EventsByType           4      3       1 scans/0 seeks,0 scans/2 seeks                 
+  usp_GetOrdersByCustomer    2      2       0 scans/2 seeks,1 scans/0 seeks  @CustomerID    
+  usp_RecentNotes            2      2       1 scans/1 seeks,1 scans/0 seeks  @Days          
+  usp_RunWorkload            1      1       1 scans/0 seeks                                 
+  usp_SalesOrdersByCustomer  2      2       0 scans/2 seeks,1 scans/0 seeks  @CustomerID    
+  usp_TopNotes               2      2       1 scans/0 seeks,0 scans/1 seeks  @from          
+  usp_TouchAccount           2      2       0 scans/1 seeks                  @AccountID     
+  usp_TouchOrder             1      1       0 scans/0 seeks                  @OrderID       
+  usp_TouchStock             1      1       0 scans/0 seeks                  @StockID       
+
+--- f3 stale stats: Lab.Events statistics, first vs last snapshot
+  snapshot_id  stats_name                    no_recompute  last_updated                modification_counter  table_rows
+  1            PK__Events__7944C870830EB930  1             2026-12-04 09:01:59.590000  0                     200000    
+  1            IX_Events_Type                1             2026-12-04 09:01:59.643000  0                     200000    
+  32           PK__Events__7944C870830EB930  1             2026-12-04 09:01:59.590000  300000                500000    
+  32           IX_Events_Type                1             2026-12-04 09:01:59.643000  300000                500000    
+
+--- f3: dm_db_stats_properties as the collector (expected 0 rows or denied)
+  status  runs  rows_returned
+  ok      32    0            
+
+--- f4 blocking: live blocking captured by snapshots
+  snapshot_id  started_at_utc       session_id  blocking_session_id  is_blocker  wait_type  wait_time_ms  object_name         stmt                                                       
+  21           2026-12-04 09:22:48  96          100                  1           LCK_M_IX   9346          Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  21           2026-12-04 09:22:48  100         0                    1           WAITFOR    11357                             WAITFOR DELAY '?';                                         
+  21           2026-12-04 09:22:48  95          96                   0           LCK_M_IX   9342          Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  21           2026-12-04 09:22:48  98          96                   0           LCK_M_IX   8339                              UPDATE Lab.Stock SET Qty = Qty WHERE StockID = ? AND '?' <>
+  21           2026-12-04 09:22:48  99          96                   0           LCK_M_IX   9349          Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  22           2026-12-04 09:23:49  96          100                  1           LCK_M_IX   70013         Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  22           2026-12-04 09:23:49  100         0                    1           WAITFOR    72014                             WAITFOR DELAY '?';                                         
+  22           2026-12-04 09:23:49  95          96                   0           LCK_M_IX   70008         Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  22           2026-12-04 09:23:49  98          96                   0           LCK_M_IX   68996                             UPDATE Lab.Stock SET Qty = Qty WHERE StockID = ? AND '?' <>
+  22           2026-12-04 09:23:49  99          96                   0           LCK_M_IX   70014         Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  23           2026-12-04 09:24:50  96          100                  1           LCK_M_IX   130785        Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  23           2026-12-04 09:24:50  100         0                    1           WAITFOR    132786                            WAITFOR DELAY '?';                                         
+  23           2026-12-04 09:24:50  95          96                   0           LCK_M_IX   130781        Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+  23           2026-12-04 09:24:50  98          96                   0           LCK_M_IX   129768                            UPDATE Lab.Stock SET Qty = Qty WHERE StockID = ? AND '?' <>
+  23           2026-12-04 09:24:50  99          96                   0           LCK_M_IX   130787        Lab.usp_TouchStock  UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID    
+
+--- f4: Query Store Lock waits per interval
+  interval_utc         object_name              lock_wait_ms
+  2026-12-04 09:05:00                           1           
+  2026-12-04 09:10:00                           9           
+  2026-12-04 09:20:00                           15029       
+  2026-12-04 09:20:00  usp_GetOrdersByCustomer  127         
+  2026-12-04 09:25:00                           177028      
+  2026-12-04 09:25:00  usp_GetOrdersByCustomer  285         
+  2026-12-04 09:25:00  usp_TouchStock           534075      
+  2026-12-04 09:30:00                           13          
+  2026-12-04 09:30:00  usp_GetOrdersByCustomer  139         
+
+--- f4: server LCK_M_* wait growth, first to last snapshot
+  wait_type    wait_ms_delta  waits_delta
+  LCK_M_IX     711084         4          
+  LCK_M_IS     18844          7          
+  LCK_M_S      567            119        
+  LCK_M_X      86             41         
+  LCK_M_SCH_M  9              4          
+
+--- Privacy check: redacted query text sample (no literal values should appear)
+  object_name                                      query_text                                                  
+  CreateRoleIfNonexistent                          IF NOT EXISTS (SELECT ? FROM sys.database_principals WHERE n
+  DeactivateTemporalTablesBeforeDataLoad           IF EXISTS (SELECT ? FROM sys.procedures WHERE name = '?')   
+  DeactivateTemporalTablesBeforeDataLoad           IF NOT EXISTS (SELECT ? FROM sys.tables WHERE name = @TableN
+  ReactivateTemporalTablesAfterDataLoad            IF EXISTS (SELECT ? FROM sys.procedures WHERE name = '?')   
+  ReseedSequenceBeyondTableValues                  (@SequenceName nvarchar(?),@CurrentSequenceMaximumValue bigi
+  Configuration_ApplyDataLoadSimulationProcedures  IF NOT EXISTS (SELECT ? FROM sys.objects WHERE name = '?' AN
+  Configuration_ApplyDataLoadSimulationProcedures  IF NOT EXISTS (SELECT ? FROM sys.procedures WHERE SCHEMA_NAM
+  Configuration_ApplyDataLoadSimulationProcedures  IF NOT EXISTS (SELECT ? FROM sys.procedures WHERE SCHEMA_NAM

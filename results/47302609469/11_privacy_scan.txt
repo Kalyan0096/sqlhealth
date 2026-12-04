@@ -1,0 +1,4 @@
+Privacy scan: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+  field check: 375,131 values in 23 classified tables (app 15, config 97, enum 23,407, error 3, hex 4,469, ident 95,930, json 51, lock 15, number 219,190, ops 929, setting 7,296, sql 822, time 21,155, version 1,752)
+  canary check: 20 canaries searched in the raw bytes of repository.sqlite, findings.json, 09_findings.txt, 07_collector_report.txt, collector.log
+  result: PASS (0 field finding(s), 0 canary hit(s))
