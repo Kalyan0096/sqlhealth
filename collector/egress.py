@@ -152,7 +152,7 @@ _UNIX = re.compile(r'sa_family=AF_UNIX, sun_path=(@?"[^"]*")')
 
 def summarize_strace(text, allowed):
     """Destinations seen in an strace log: {dest: count} for internet and local sockets."""
-    inet, local, other = {}, {}, 0
+    inet, local, other = {}, {}, {}
     for line in text.splitlines():
         if not re.search(r"\b(connect|sendto|sendmsg)\(", line):
             continue
@@ -164,8 +164,10 @@ def summarize_strace(text, allowed):
         u = _UNIX.search(line)
         if u:
             local[u.group(1)] = local.get(u.group(1), 0) + 1
-        elif "sa_family=" in line:
-            other += 1
+        else:
+            fam = re.search(r"sa_family=(\w+)", line)
+            if fam:
+                other[fam.group(1)] = other.get(fam.group(1), 0) + 1
     allowed = {f"{h}:{p}" for h, p in allowed}
     outside = {d: n for d, n in inet.items() if d not in allowed}
     return dict(inet=inet, local=local, other=other, outside=outside)
@@ -177,8 +179,10 @@ def format_trace(title, s):
         lines.append(f"    internet  {d:<28} {n:>6} call(s)  {'OUTSIDE THE ALLOW LIST' if d in s['outside'] else 'allowed'}")
     for d, n in sorted(s["local"].items()):
         lines.append(f"    local     {d:<28} {n:>6} call(s)  (Unix socket on this machine, not network)")
-    if s["other"]:
-        lines.append(f"    other address families: {s['other']} call(s)")
+    for fam, n in sorted(s["other"].items()):
+        what = ("no address: resets a socket after an address lookup (glibc), nothing is sent"
+                if fam == "AF_UNSPEC" else "not an internet address")
+        lines.append(f"    {fam:<9} {'':<28} {n:>6} call(s)  ({what})")
     if not s["inet"] and not s["local"]:
         lines.append("    no network calls at all")
     lines.append(f"    result: {'PASS' if not s['outside'] else 'FAIL'}")

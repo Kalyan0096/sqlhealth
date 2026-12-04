@@ -113,6 +113,9 @@ class Repo:
             a["cpu"] += (r["avg_cpu_us"] or 0) * n / 1000.0
             a["tempdb"] += (r.get("avg_tempdb_pages") or 0) * n          # 8 KB pages
             a["grant"] += (r.get("avg_memory_grant_pages") or 0) * n
+            fe = ts(r["first_execution_time"]) if r.get("first_execution_time") else None
+            if fe and n and (a.get("first_exec") is None or fe < a["first_exec"]):
+                a["first_exec"] = fe                                    # first run of this plan in the interval
         self.plan_intervals = {k: dict(v) for k, v in agg.items()}
         # Query Store lock waits per (db, plan_id, interval start)
         self.qs_waits = defaultdict(float)

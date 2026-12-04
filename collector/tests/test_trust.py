@@ -102,6 +102,7 @@ STRACE = """\
 4243  connect(7, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110) = -1 ENOENT
 4244  connect(8, {sa_family=AF_INET6, sin6_port=htons(443), sin6_flowinfo=htonl(0), inet_pton(AF_INET6, "2606:4700::1111", &sin6_addr), sin6_scope_id=0}, 28) = 0
 4244  sendto(9, ""..., 30, MSG_NOSIGNAL, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("10.0.0.2")}, 16) = 30
+4245  connect(5, {sa_family=AF_UNSPEC, sa_data="\\0\\0"}, 16) = 0
 """
 
 
@@ -109,7 +110,8 @@ def test_strace_summary():
     s = egress.summarize_strace(STRACE, [("127.0.0.1", 1433)])
     assert s["inet"] == {"127.0.0.1:1433": 1, "2606:4700::1111:443": 1, "10.0.0.2:53": 1}
     assert set(s["outside"]) == {"2606:4700::1111:443", "10.0.0.2:53"}
-    assert s["local"] == {'"/var/run/nscd/socket"': 1}
+    assert s["local"] == {'"/var/run/nscd/socket"': 1} and s["other"] == {"AF_UNSPEC": 1}
+    assert "AF_UNSPEC" in egress.format_trace("t", s)
     clean = egress.summarize_strace(STRACE.splitlines()[0], [("127.0.0.1", 1433)])
     assert clean["outside"] == {} and "PASS" in egress.format_trace("t", clean)
 

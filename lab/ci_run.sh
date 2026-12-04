@@ -97,7 +97,8 @@ if command -v strace >/dev/null; then
   (cd .. && $PY -m collector.egress trace --allow "$ALLOW" --report lab/results/12_egress.txt --log lab/logs/analyzer.strace \
      -- $PY -m analyzer "$REPO_DB" --html /tmp/report_traced.html) > /dev/null
   (cd .. && $PY -m collector.egress trace --allow "$ALLOW" --report lab/results/12_egress.txt --log lab/logs/trustpack.strace \
-     -- $PY -m collector.trustpack build "$REPO_DB") > /dev/null
+     -- $PY -m collector.trustpack build "$REPO_DB" --probe lab/results/06_collector_probe.txt \
+        --scan lab/results/11_privacy_scan.txt --egress lab/results/12_egress.txt) > /dev/null
 else
   echo "  strace not installed: kernel trace skipped" >> results/12_egress.txt
 fi

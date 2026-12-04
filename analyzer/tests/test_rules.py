@@ -375,3 +375,15 @@ def test_lab_sql_one_module_per_batch(path):
             assert not re.search(r"(?im)^\s*CREATE\s+(TABLE|INDEX|SCHEMA)\b", later), \
                 f"{path.name} batch {i}: a module swallows a CREATE TABLE/INDEX; add GO after the module"
             assert len(create.findall(code)) == 1, f"{path.name} batch {i}: two modules in one batch"
+
+
+@pytest.mark.skipif(not Path("results/47302609469/repository.sqlite").exists(), reason="lab run not present")
+def test_regression_onset_is_not_dated_early():
+    """f2 and f6 were injected at 09:22:36-37. A new plan is dated by its first execution;
+    a slowdown on an existing plan by the first interval that is itself slow (it was dated
+    09:10 before, because later slow intervals pulled the running average over the line)."""
+    from analyzer import analyze_path
+    _, fs = analyze_path("results/47302609469/repository.sqlite")
+    titles = {f.object: f.title for f in fs if f.rule_id == 1}
+    assert "since 2026-12-04 09:22 (new plan shape)" in titles["Lab.usp_GetOrdersByCustomer"]
+    assert "since the 2026-12-04 09:20-09:25 Query Store interval" in titles["Lab.usp_TopNotes"]

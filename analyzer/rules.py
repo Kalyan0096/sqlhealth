@@ -339,9 +339,15 @@ def plan_regressions(ctx, prior):
             for i in range(2, len(starts)):
                 prev = _agg(cells[s] for s in starts[:i] if starts[i] - window <= s)
                 cur = _agg(cells[s] for s in starts[i:])
+                here = _agg([cells[starts[i]]])
+                # The change point is the first interval that is itself slow: the average of it and
+                # everything after can cross the threshold one or two healthy intervals early
+                # (run 47302609469 dated TopNotes 09:10; its first slow interval was 09:20).
                 if prev["execs"] >= T["min_hist_execs"] and cur["execs"] >= T["min_new_execs"] \
                         and cur["reads"] >= T["ratio"] * prev["reads"] \
-                        and cur["reads"] - prev["reads"] >= T["reads_delta"]:
+                        and cur["reads"] - prev["reads"] >= T["reads_delta"] \
+                        and here["reads"] >= T["ratio"] * prev["reads"] \
+                        and here["reads"] - prev["reads"] >= T["reads_delta"]:
                     regressed.append(dict(pid=pid, first=starts[i], kind="same_plan", base=prev, new=cur,
                                           hits=["reads"], base_plans=[pid]))
                     break
@@ -389,9 +395,15 @@ def _regression_findings(ctx, db, qid, q, series, regressed, stale_by_table, mi_
     worst = max(regressed, key=lambda r: r["new"]["ms"] * r["new"]["execs"])
     what = {"same_shape": "same plan shape, cost exploded", "new_shape": "new plan shape",
             "same_plan": "same plan, more reads"}[worst["kind"]]
+    first_r = min(regressed, key=lambda r: r["first"])
+    onset = series[first_r["pid"]][first_r["first"]].get("first_exec") if first_r["kind"] != "same_plan" else None
+    # A new plan's first execution is exact; a slowdown on an existing plan is only known to
+    # within its Query Store interval.
+    when = (f"since {fmt(onset)}" if onset else
+            f"since the {fmt(t0)}-{fmt(t0_end)[-5:]} Query Store interval")
     f = Finding(1, f"1:{db}:{qid}", label,
-                f"{label} {_x(before['ms'], after['ms'])} slower per call since "
-                f"{fmt(t0)} ({what}), about {_n(extra_s_per_hour)} s of extra elapsed time per hour",
+                f"{label} {_x(before['ms'], after['ms'])} slower per call {when} "
+                f"({what}), about {_n(extra_s_per_hour)} s of extra elapsed time per hour",
                 sev, "new", t0, last_end, active=True, objects={label} | tables)
     f.evidence.append(f"Whole query, before vs after {fmt(t0)}: reads/exec {_n(before['reads'])} -> {_n(after['reads'])}, "
                       f"ms/exec {_n(before['ms'], 1)} -> {_n(after['ms'], 1)}, {_n(after['execs'])} executions after.")
