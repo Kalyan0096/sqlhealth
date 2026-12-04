@@ -85,7 +85,11 @@ SELECT s.session_id AS session_id, r.blocking_session_id AS blocking_session_id,
        DB_NAME(COALESCE(r.database_id, s.database_id)) AS database_name,
        CONVERT(varchar(18), r.query_hash, 1) AS query_hash,
        OBJECT_SCHEMA_NAME(t.objectid, t.dbid) + '.' + OBJECT_NAME(t.objectid, t.dbid) AS object_name,
-       LEFT(t.text, 4000) AS statement_text
+       LEFT(CASE WHEN r.statement_start_offset IS NULL THEN t.text
+                 ELSE SUBSTRING(t.text, r.statement_start_offset / 2 + 1,
+                      (CASE r.statement_end_offset WHEN -1 THEN DATALENGTH(t.text)
+                            ELSE r.statement_end_offset END - r.statement_start_offset) / 2 + 1)
+            END, 4000) AS statement_text
 FROM sys.dm_exec_sessions s
 LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id
 OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle,
@@ -261,3 +265,11 @@ MY_PERMISSIONS = """
 SELECT 'server' AS scope, permission_name AS permission_name FROM fn_my_permissions(NULL, 'SERVER')
 UNION ALL
 SELECT 'database', permission_name FROM fn_my_permissions(NULL, 'DATABASE')"""
+
+# Probe only: a column a zero-row INSERT/UPDATE could name (not identity, computed,
+# rowversion or GENERATED ALWAYS), used to verify a flagged write permission.
+INSERTABLE_COLUMN = """
+SELECT TOP (1) c.name AS name FROM sys.columns c
+WHERE c.object_id = OBJECT_ID(%s) AND c.is_identity = 0 AND c.is_computed = 0
+  AND c.generated_always_type = 0 AND TYPE_NAME(c.system_type_id) <> 'timestamp'
+ORDER BY c.column_id"""

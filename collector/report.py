@@ -28,7 +28,7 @@ def section(db, title, sql, params=()):
 def _fmt(v):
     if isinstance(v, float):
         return f"{v:,.1f}"
-    return "" if v is None else str(v)
+    return "" if v is None else " ".join(str(v).split())
 
 
 def main(path):
@@ -90,11 +90,12 @@ def main(path):
         FROM stats_meta WHERE schema_name = 'Lab' AND table_name = 'Events'
           AND snapshot_id IN ((SELECT MIN(snapshot_id) FROM stats_meta), (SELECT MAX(snapshot_id) FROM stats_meta))
         ORDER BY snapshot_id, stats_id""")
-    section(db, "f3: dm_db_stats_properties probe rows (expected 0 for a read-only login)",
-            "SELECT COUNT(*) AS rows_ FROM stats_props_probe")
+    section(db, "f3: dm_db_stats_properties as the collector (expected 0 rows or denied)",
+            "SELECT status, COUNT(*) AS runs, SUM(row_count) AS rows_returned FROM query_runs "
+            "WHERE query_name = 'stats_props_probe' GROUP BY status")
     section(db, "f4 blocking: live blocking captured by snapshots", """
         SELECT b.snapshot_id, s.started_at_utc, b.session_id, b.blocking_session_id, b.is_blocker,
-               b.wait_type, b.wait_time_ms, b.object_name, SUBSTR(b.statement_text, 1, 50) AS stmt
+               b.wait_type, b.wait_time_ms, b.object_name, SUBSTR(b.statement_text, 1, 60) AS stmt
         FROM blocking b JOIN snapshots s ON s.snapshot_id = b.snapshot_id
         ORDER BY b.snapshot_id, b.is_blocker DESC, b.session_id LIMIT 40""")
     section(db, "f4: Query Store Lock waits per interval", """
@@ -106,14 +107,17 @@ def main(path):
                            AND i.runtime_stats_interval_id = w.runtime_stats_interval_id
         WHERE w.wait_category = 'Lock' GROUP BY i.start_time, q.object_name ORDER BY 1, 2""")
     section(db, "f4: server LCK_M_* wait growth, first to last snapshot", """
-        SELECT w.wait_type, MAX(w.wait_time_ms) - MIN(w.wait_time_ms) AS wait_ms_delta,
-               MAX(w.waiting_tasks_count) - MIN(w.waiting_tasks_count) AS waits_delta
-        FROM wait_stats w WHERE w.wait_type LIKE 'LCK_M_%'
-          AND w.snapshot_id IN ((SELECT MIN(snapshot_id) FROM wait_stats), (SELECT MAX(snapshot_id) FROM wait_stats))
-        GROUP BY w.wait_type HAVING wait_ms_delta > 0 ORDER BY wait_ms_delta DESC""")
+        SELECT l.wait_type, l.wait_time_ms - COALESCE(f.wait_time_ms, 0) AS wait_ms_delta,
+               l.waiting_tasks_count - COALESCE(f.waiting_tasks_count, 0) AS waits_delta
+        FROM wait_stats l
+        LEFT JOIN wait_stats f ON f.wait_type = l.wait_type
+              AND f.snapshot_id = (SELECT MIN(snapshot_id) FROM wait_stats)
+        WHERE l.snapshot_id = (SELECT MAX(snapshot_id) FROM wait_stats) AND l.wait_type LIKE 'LCK_M_%'
+          AND l.wait_time_ms - COALESCE(f.wait_time_ms, 0) > 0
+        ORDER BY wait_ms_delta DESC""")
     section(db, "Privacy check: redacted query text sample (no literal values should appear)", """
         SELECT object_name, SUBSTR(REPLACE(REPLACE(query_text, CHAR(10), ' '), CHAR(13), ' '), 1, 110) AS query_text
-        FROM qs_queries WHERE schema_name = 'Lab' OR object_name IS NULL LIMIT 8""")
+        FROM qs_queries WHERE query_text LIKE '%?%' ORDER BY object_name IS NULL, query_id LIMIT 8""")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ Connection comes from the environment, never from the command line:
     SHI_DATABASES (comma-separated; default WideWorldImporters)
 """
 import argparse
+import re
 import datetime as dt
 import os
 import sys
@@ -125,11 +126,11 @@ def cmd_loop(a):
         t0 = time.monotonic()
         try:
             sid, ok, failed = collect(repo, a.label, a.allow_privileged)
-            print(f"{dt.datetime.utcnow():%H:%M:%S} snapshot {sid}: {ok} ok, {failed} failed", flush=True)
+            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot {sid}: {ok} ok, {failed} failed", flush=True)
         except PrivilegeError:
             raise
         except Exception as e:
-            print(f"{dt.datetime.utcnow():%H:%M:%S} snapshot failed: {e}", flush=True)
+            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot failed: {e}", flush=True)
         while time.monotonic() - t0 < a.every:
             if stop and stop.exists():
                 repo.close()
@@ -138,6 +139,38 @@ def cmd_loop(a):
             time.sleep(1)
     repo.close()
     return 0
+
+
+def verify_permission(cur, obj, perm):
+    """Try the operation in a form that cannot touch a row. Denied = safe."""
+    schema, name = obj.split(".", 1)
+    q = f"[{schema.replace(']', ']]')}].[{name.replace(']', ']]')}]"
+    if perm == "execute":
+        return "LEAK? (EXECUTE is never attempted; investigate manually)"
+    col = None
+    if perm in ("insert", "update"):
+        rows = run(cur, manifest.INSERTABLE_COLUMN, (obj,))
+        if not rows:
+            return "safe (no writable column)"
+        col = f"[{rows[0]['name'].replace(']', ']]')}]"
+    stmt = {"select": f"SELECT TOP (0) * FROM {q}",
+            "insert": f"INSERT INTO {q} ({col}) SELECT NULL WHERE 1 = 0",
+            "update": f"UPDATE {q} SET {col} = NULL WHERE 1 = 0",
+            "delete": f"DELETE FROM {q} WHERE 1 = 0"}[perm]
+    try:
+        cur.execute(f"BEGIN TRAN; {stmt}; ROLLBACK;")
+        return "LEAK (statement was allowed)"
+    except Exception as e:
+        msg = str(e)
+        code = re.search(r"\((\d+),", msg)
+        try:
+            cur.execute("IF @@TRANCOUNT > 0 ROLLBACK;")
+        except Exception:
+            pass
+        reason = {"229": "permission denied", "230": "permission denied",
+                  "13559": "engine blocks direct writes to temporal history tables"}.get(
+            code.group(1) if code else "", msg[:80])
+        return f"safe: denied ({code.group(1) if code else '?'} {reason})"
 
 
 def cmd_probe(a):
@@ -149,7 +182,7 @@ def cmd_probe(a):
     conn = connect(dbs[0])
     cur = conn.cursor()
     guard = run(cur, manifest.PRIVILEGE_GUARD)[0]
-    p(f"Collector probe  version={VERSION}  utc={dt.datetime.utcnow():%Y-%m-%d %H:%M:%S}")
+    p(f"Collector probe  version={VERSION}  utc={dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S}")
     p(f"login={guard['login_name']}  server={run(cur, 'SELECT CAST(SERVERPROPERTY(%s) AS nvarchar(64)) AS v', ('ProductVersion',))[0]['v']}")
     p("\n--- 1. Privilege guard (every flag must be 0)")
     for k, v in guard.items():
@@ -165,11 +198,15 @@ def cmd_probe(a):
 
         p(f"\n--- 3. Data access in [{db}] (every column must be 0)")
         rows = run(cur, manifest.DATA_ACCESS_CHECK)
-        leaks = [r for r in rows if any(r[c] == 1 for c in r if c.startswith("can_"))]
-        p(f"  objects checked: {len(rows)}   objects with any data/exec permission: {len(leaks)}")
-        for r in leaks[:20]:
-            p(f"  LEAK {r['object_name']} {r}")
-        bad += len(leaks)
+        flagged = [r for r in rows if any(r[c] == 1 for c in r if c.startswith("can_"))]
+        p(f"  objects checked: {len(rows)}   flagged by HAS_PERMS_BY_NAME: {len(flagged)}")
+        if flagged:
+            p("  Verifying each flag with a zero-row statement (WHERE 1 = 0, rolled back; no row is read or written):")
+        for r in flagged:
+            for perm in [c[4:] for c in r if c.startswith("can_") and r[c] == 1]:
+                verdict = verify_permission(cur, r["object_name"], perm)
+                p(f"    {r['object_name']:<45} {perm:<8} {verdict}")
+                bad += verdict.startswith("LEAK")
         user_tables = [r["object_name"] for r in rows if r["type_desc"] == "USER_TABLE"]
         if user_tables:
             t = user_tables[0]
