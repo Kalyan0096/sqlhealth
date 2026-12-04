@@ -1,0 +1,4 @@
+Kernel trace of the explainer eval (model loaded and run in-process)
+  kernel trace of: python -m analyzer.explain eval results/47311075914/repository.sqlite --model /home/runner/.cache/sql-health-intelligence/models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf --report results/47311075914/15_explain.txt --html results/47311075914/report_explained.html --json results/47311075914/findings_explained.json (exit 0)
+    no network calls at all
+    result: PASS

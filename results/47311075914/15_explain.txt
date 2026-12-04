@@ -1,0 +1,118 @@
+Explainer eval: results/47311075914/repository.sqlite
+  model: Qwen3-4B-Instruct-2507-Q4_K_M.gguf; 21 new findings
+
+  #1 rule 1 Plan regression: model, first answer (148.5 s)
+     what happened: Lab.usp_GetOrdersByCustomer became 172x slower per call since 2026-12-04 10:17, with 1,442 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and consumes CPU and I/O resources.
+     what to do: Force the previous plan using EXEC sp_query_store_force_plan @query_id = 42110, @plan_id = 615; then remove the force once the cause is fixed. See the Parameter sniffing finding for the lasting fix.
+
+  #2 rule 1 Plan regression: model, first answer (123.1 s)
+     what happened: Lab.usp_EventsByType became 7.3x slower per call since 2026-12-04 10:17, with about 2,092 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and consumes CPU and I/O resources from other operations.
+     what to do: Update statistics on Lab.Events (see the Stale statistics finding).
+
+  #3 rule 1 Plan regression: model, first answer (113.5 s)
+     what happened: Lab.usp_TopNotes became 2,782 times slower per call since the 2026-12-04 10:15-10:20 Query Store interval, with 663 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and consumes CPU and I/O resources.
+     what to do: Check whether the parameters or data volume changed, and look at the related finding for a cause.
+
+  #4 rule 2 Parameter sniffing: model, after retry (130.0 s, 90.1 s)
+     attempt 1 rejected: command 'Execute' is not among the recommended actions
+     what happened: Lab.usp_GetOrdersByCustomer now runs a plan compiled for an atypical @CustomerID value.
+     why it matters: The new plan suits typical calls poorly, causing a large increase in reads from 98 to 29,652 per call.
+     what to do: Use OPTIMIZE FOR (@param UNKNOWN) or a typical value; or OPTION (RECOMPILE) if the call rate is low; or split the rare large values into their own procedure.
+
+  #5 rule 7 tempdb spill: model, first answer (143.1 s)
+     what happened: Lab.usp_TopNotes writes 13.4 MB to tempdb per call due to sort spilling past its memory grant, with 268 calls since 2026-12-04 10:15.
+     why it matters: Work spilling to tempdb is much slower than in memory and adds load on tempdb.
+     what to do: Fix the row estimate the grant is based on by passing TOP or predicate values as parameters or adding OPTION (RECOMPILE). If the estimate can't be fixed, use OPTION (MIN_GRANT_PERCENT = n) on this statement.
+
+  #6 rule 3 Stale statistics: model, first answer (137.8 s)
+     what happened: Stale statistics were detected for Lab.Events with 300,000 changes since last update, crossing the auto-update threshold at 2026-12-04 10:17.
+     why it matters: Out-of-date statistics cause the query optimizer to make incorrect decisions, leading to a poor execution plan.
+     what to do: Run UPDATE STATISTICS Lab.Events WITH FULLSCAN or a large SAMPLE on the table. This also clears the stale statistics flag and resumes automatic updates for PK__Events__7944C87019C73168 and IX_Events_Type.
+
+  #7 rule 4 Missing index: model, after retry (125.7 s, 102.0 s)
+     attempt 1 rejected: names a cause the facts do not (io)
+     what happened: The index FK_Sales_Orders_CustomerID on Sales.Orders was dropped at 2026-12-04 10:17, and a missing index recommendation was detected for (CustomerID) INCLUDE (OrderDate).
+     why it matters: Without a suitable index, queries read far more data than they need.
+     what to do: CREATE INDEX FK_Sales_Orders_CustomerID ON Sales.Orders (CustomerID) INCLUDE (OrderDate); test on a copy first; check write overhead on busy tables.
+
+  #8 rule 6 Blocking: model, first answer (113.6 s)
+     what happened: Session 95 blocked 4 sessions for up to 128 seconds while holding an open transaction on Lab.Stock, waiting for a lock (LCK_M_IX).
+     why it matters: Blocked sessions wait instead of working; users see slow or stuck requests.
+     what to do: Find the caller ('SQLCMD') and make it commit or roll back before waiting on anything. Keep transactions short and avoid table-level lock hints (TABLOCKX) on hot tables.
+
+  #9 rule 9 Wait-stat shift: model, first answer (89.0 s)
+     what happened: CPU waits rose to 76 s per minute, mostly due to SOS_SCHEDULER_YIELD.
+     why it matters: A jump in CPU waits indicates where the server is now spending its time.
+     what to do: Fix the linked findings first; this shift should follow.
+
+  #10 rule 9 Wait-stat shift: model, first answer (95.0 s)
+     what happened: Parallelism waits rose to 77 s per minute, mostly due to CXSYNC_PORT, CXCONSUMER, and CXSYNC_CONSUMER waits.
+     why it matters: A jump in parallelism waits indicates where the server is now spending its time.
+     what to do: Fix the linked findings first; this shift should follow.
+
+  #11 rule 10 Configuration change: model, first answer (127.0 s)
+     what happened: The max server memory (MB) setting was changed from 2147483647 to 2048, observed first at 2026-12-04 10:17.
+     why it matters: A configuration change can alter performance for every query on the server.
+     what to do: Undo the change by running EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE. Find who changed it using default trace or audit and record the intended value.
+
+  #12 rule 9 Wait-stat shift: model, first answer (95.2 s)
+     what happened: Lock waits increased to 716 seconds per minute, mostly due to LCK_M_IX, LCK_M_IS, and LCK_M_S waits.
+     why it matters: A significant rise in lock waits indicates the server is now spending a lot of time waiting for locks.
+     what to do: See the linked Blocking finding for more details on session 95 blocking other sessions.
+
+  #13 rule 1 Plan regression: model, first answer (149.7 s)
+     what happened: Lab.usp_SalesOrdersByCustomer became 38.6x slower per call since 2026-12-04 10:17, with 222 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and consumes CPU and I/O resources.
+     what to do: Recreate the dropped index FK_Sales_Orders_CustomerID on Sales.Orders. As a stopgap, force the previous plan using EXEC sp_query_store_force_plan with query_id 42111 and plan_id 616, then remove it once the root cause is fixed.
+
+  #14 rule 5 Implicit conversion: model, first answer (116.0 s)
+     what happened: Lab.Accounts.AccountCode is converted to nvarchar(20) on every row in query 42353, preventing the index from being sought.
+     why it matters: The data type mismatch stops SQL Server from using an index seek, causing a table scan and increasing read operations.
+     what to do: Send the parameter as varchar (not nvarchar) to match the column type. If Unicode is required, change the column to nvarchar and rebuild its indexes.
+
+  #15 rule 11 Schema change / deploy: model, first answer (86.0 s)
+     what happened: The index FK_Sales_Orders_CustomerID was dropped on the Sales.Orders table at 2026-12-04 10:17.
+     why it matters: A schema change like this can cause sudden performance issues or missing query functionality.
+     what to do: See the linked findings as they start with this change.
+
+  #16 rule 11 Schema change / deploy: model, first answer (109.2 s)
+     what happened: Two indexes, IX_Accounts_Code_Dup and IX_Accounts_Balance, were created on the Lab.Accounts table at 2026-12-04 10:17.
+     why it matters: Schema changes can cause sudden changes in query performance or behavior, especially if new indexes affect how queries are executed.
+     what to do: See the linked findings to understand the impact of this change on queries and index usage.
+
+  #17 rule 11 Schema change / deploy: model, first answer (113.7 s)
+     what happened: A code change was made to Lab.usp_RecentNotes on 2026-12-04 10:17, causing the stored procedure to become 137x slower per call with 112 seconds extra per hour.
+     why it matters: Schema or code changes are a common cause of sudden performance degradation.
+     what to do: Roll back to the previous version, or compare the before/after execution plans: a seek that became a scan usually means a predicate is no longer SARGable.
+
+  #18 rule 8 Index hygiene: model, first answer (91.7 s)
+     what happened: There is a duplicate index on Lab.Accounts called IX_Accounts_Code_Dup that repeats the existing IX_Accounts_Code index on AccountCode.
+     why it matters: Duplicate indexes cost write operations, storage space, and maintenance time even if they don't improve read performance.
+     what to do: Drop the IX_Accounts_Code_Dup index after checking its INCLUDE columns and confirming no query hints reference it.
+
+  #19 rule 8 Index hygiene: model, first answer (112.1 s)
+     what happened: The index Lab.Accounts.IX_Accounts_Balance has 689 writes and 0 reads since it was created on 2026-12-04 10:17.
+     why it matters: Indexes that are not used for reads still incur write costs and consume space and maintenance time.
+     what to do: If the index remains unread, drop it by running the script: DROP INDEX IX_Accounts_Balance ON Lab.Accounts; (run it after reviewing the related finding #16).
+
+  #20 rule 9 Wait-stat shift: model, first answer (84.8 s)
+     what happened: Latch waits rose to 38 s per minute, mostly due to LATCH_EX and LATCH_SH waits.
+     why it matters: A jump in latch waits indicates where the server is now spending its time.
+     what to do: Fix the linked findings first; this shift should follow.
+
+  #21 rule 8 Index hygiene: model, first answer (102.2 s)
+     what happened: The index Lab.GuidTable.PK_GuidTable has 89.1% logical fragmentation over 4,627 pages.
+     why it matters: Indexes with high fragmentation cost writes, space, and maintenance time, even if they don't slow down reads.
+     what to do: Rebuild the index using ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD. For random GUID keys, consider using NEWSEQUENTIALID() or lowering the FILLFACTOR.
+
+  Summary
+    model answers accepted first time: 19/21 (90%)
+    accepted after one retry:          2/21
+    fell back to the template:         0/21
+    contradictions in final output:    0
+    checker self-test: 84/84 deliberately wrong answers rejected
+    time: 2599 s
+  result: PASS
