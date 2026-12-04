@@ -1,0 +1,130 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Trust pack</title><style>
+body{font:14px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1d2330;max-width:960px;margin:32px auto;padding:0 20px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px;border-bottom:1px solid #e3e6ec;padding-bottom:4px}
+.sub{color:#5b6475;margin:0 0 20px}table{border-collapse:collapse;width:100%;margin:8px 0}
+td,th{border-bottom:1px solid #e3e6ec;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f5f7fa;font-weight:600}
+.v{font-weight:700;border-radius:4px;padding:2px 8px;font-size:12px;white-space:nowrap}
+.PASS{background:#e3f5e9;color:#17663a}.FAIL{background:#fde8e8;color:#a3201b}.NOT{background:#f0f1f4;color:#5b6475}
+pre{background:#f5f7fa;border:1px solid #e3e6ec;border-radius:4px;padding:10px;font-size:12px;overflow:auto;white-space:pre-wrap}
+code{font-size:12px}.k{color:#5b6475;width:220px}
+</style></head><body>
+<h1>SQL Health Intelligence: trust pack</h1>
+<p class=sub>Proof of what the collector did and stored. Built on this machine from repository.sqlite at 2026-12-04 16:05 UTC.</p>
+<h2>Verdict <span class="v PASS">PASS</span></h2>
+<table><tr><th>Check</th><th>Result</th><th>Re-check it yourself</th></tr><tr><td><b>Least privilege</b><br><span class=sub>The collector login cannot read, write or execute anything in the user databases, and refuses to run with more privilege.</span></td><td><span class="v PASS">PASS</span></td><td><code>python -m collector.snapshot probe</code></td></tr><tr><td><b>Only listed statements</b><br><span class=sub>Every statement sent to SQL Server is one of the queries in manifest.py (matched by SHA-256), and the manifest in use matches this collector&#x27;s.</span></td><td><span class="v PASS">PASS</span></td><td><code>python -m collector.audit verify repository.sqlite</code></td></tr><tr><td><b>Audit log intact</b><br><span class=sub>The hash chain over every collector run and snapshot is unbroken.</span></td><td><span class="v PASS">PASS</span></td><td><code>python -m collector.audit verify repository.sqlite</code></td></tr><tr><td><b>No literals or values stored</b><br><span class=sub>Every stored value fits its declared kind (field manifest); in the lab, canary values sent as literals are absent from the raw database bytes.</span></td><td><span class="v PASS">PASS</span></td><td><code>python -m collector.scan repository.sqlite</code></td></tr><tr><td><b>No egress</b><br><span class=sub>No network import except the SQL Server driver; outside connections are refused; a kernel trace sees connections to the SQL Server endpoint only.</span></td><td><span class="v PASS">PASS</span></td><td><code>python -m collector.egress selftest</code></td></tr></table>
+<h2>Never stored</h2><ul><li>Rows of any user table. The collector login has no SELECT on user data and the probe proves every table is denied.</li><li>Literal values in SQL text: strings, numbers, money, binary, dates, double-quoted text and comments.</li><li>Parameter values. Plans are parsed in memory and only their shape is kept; the plan XML is discarded.</li><li>Object definitions (procedure, view, function, trigger code). Only a SHA-256 of each is kept, to detect deploys.</li><li>Login names and host names of other sessions. Program names are reduced to a client family or a hash.</li><li>Filter definitions of filtered indexes and statistics (they contain literals): only a has_filter flag.</li><li>Key hashes from lock resources (derived from key values) and application lock names.</li></ul>
+<p>The full list of stored fields is in <code>docs/field_manifest.md</code>.</p>
+<h2>Environment and fingerprints</h2><table><tr><td class=k>repository</td><td><code>repository.sqlite</code></td></tr><tr><td class=k>window</td><td><code>2026-12-04 15:34:04 to 2026-12-04 16:05:09 UTC</code></td></tr><tr><td class=k>snapshots</td><td><code>32</code></td></tr><tr><td class=k>collector</td><td><code>0.8.0</code></td></tr><tr><td class=k>sql server</td><td><code>16.0.4325.4</code></td></tr><tr><td class=k>databases</td><td><code>WideWorldImporters</code></td></tr><tr><td class=k>login</td><td><code>shi_collector</code></td></tr><tr><td class=k>code fingerprint</td><td><code>8510a4820b7c75e652083720ffeb3a0c3b4e622b91dc48f13369e85f761e1b33</code></td></tr><tr><td class=k>manifest fingerprint</td><td><code>f402ecacc51afecbc4bc293a5521e5737b78ca5339437f7104d68716bfab85d1</code></td></tr><tr><td class=k>audit last hash</td><td><code>0f15354173bc1f27e12cb41146f08d835e91f26a550d418a0461f321c2e224db</code></td></tr><tr><td class=k>stored by kind</td><td><code>app 15, audit 34, config 97, enum 23,349, error 3, hex 4,549, ident 95,946, json 53, lock 15, number 219,089, ops 935, setting 7,296, sql 822, time 21,247, version 1,764</code></td></tr><tr><td class=k>generated</td><td><code>2026-12-04 16:05 UTC</code></td></tr></table>
+<p class=sub>Write down the audit last hash: any later change to the history before it breaks the chain.</p>
+<h2>Evidence</h2><h3>Least privilege <span class="v PASS">PASS</span></h3><pre>Collector probe  version=0.8.0  utc=2026-12-04 15:33:32
+login=shi_collector  server=16.0.4325.4
+
+--- 1. Privilege guard (every flag must be 0)
+  is_sysadmin          0
+  has_control_server   0
+  is_db_owner          0
+  is_db_datareader     0
+  is_db_datawriter     0
+  has_db_select        0
+
+--- 2. Effective permissions in [WideWorldImporters]
+  server    CONNECT SQL
+  server    VIEW ANY DATABASE
+  server    VIEW SERVER PERFORMANCE STATE
+  database  CONNECT
+  database  VIEW ANY COLUMN ENCRYPTION KEY DEFINITION
+  database  VIEW ANY COLUMN MASTER KEY DEFINITION
+  database  VIEW DATABASE PERFORMANCE STATE
+  database  VIEW SECURITY DEFINITION
+  database  VIEW PERFORMANCE DEFINITION
+  database  VIEW DEFINITION
+
+--- 3. Data access in [WideWorldImporters] (every column must be 0)
+  objects checked: 110   flagged by HAS_PERMS_BY_NAME: 17
+  Verifying each flag with a zero-row statement (WHERE 1 = 0, rolled back; no row is read or written):
+    Warehouse.Colors_Archive                      insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.PackageTypes_Archive                insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.StockGroups_Archive                 insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.StateProvinces_Archive            insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.Cities_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Purchasing.Suppliers_Archive                  insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.Customers_Archive                       insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.People_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.ColdRoomTemperatures_Archive        insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.StockItems_Archive                  insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.Countries_Archive                 insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.DeliveryMethods_Archive           insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.PaymentMethods_Archive            insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.TransactionTypes_Archive          insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Purchasing.SupplierCategories_Archive         insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.BuyingGroups_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.CustomerCategories_Archive              insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+  SELECT TOP (0) FROM Warehouse.Colors: denied as expected ((229, b&quot;The SELECT permission was denied on the object &#x27;Colors&#x27;, database &#x27;WideWorldImporters&#x27;, schema &#x27;Warehouse&#x27;.)
+
+--- 4. Manifest queries as this login
+  query                database             status            rows  note
+  server_info          (server)             ok                   1  
+  wait_stats           (server)             ok                 124  cumulative since restart; M5 diffs consecutive snapshots
+  server_config        (server)             ok                  97  
+  blocking             (server)             ok                   0  
+  db_info              WideWorldImporters   ok                   1  
+  db_scoped_config     WideWorldImporters   ok                  34  
+  indexes              WideWorldImporters   ok                 161  index list + cumulative usage; an index vanishing between snapshots is a DDL signal
+  partition_stats      WideWorldImporters   ok                 159  
+  missing_indexes      WideWorldImporters   ok                   0  
+  stats_meta           WideWorldImporters   ok                 232  last_updated non-null 202/232, modification_counter non-null 229/232
+  stats_props_probe    WideWorldImporters   ok                   0  expected empty or denied for a read-only login
+  objects              WideWorldImporters   ok                 112  names, dates and a code hash only; definitions are never stored
+  index_frag           WideWorldImporters   ok                  50  LIMITED mode; every 15 min by default
+  qs_intervals         WideWorldImporters   ok                  15  
+  qs_queries           WideWorldImporters   ok                 438  
+  qs_plans             WideWorldImporters   ok                 557  plan XML is parsed in memory and discarded; only its shape is stored
+  qs_runtime_stats     WideWorldImporters   ok                 786  one row per plan per interval: M5 compares intervals, never blended averages
+  qs_wait_stats        WideWorldImporters   ok                  49  
+
+RESULT: PASS
+</pre><h3>Only listed statements <span class="v PASS">PASS</span></h3><pre>Audit log: 34 entries, 2026-12-04 15:34:04 to 2026-12-04 16:05:10 UTC
+  chain: intact, last hash 0f15354173bc1f27e12cb41146f08d835e91f26a550d418a0461f321c2e224db
+  events: collector_start 2, snapshot 32
+  server endpoints contacted: 127.0.0.1:1433
+  statements sent: 1,074 (blocking 32, db_info 32, db_scoped_config 32, index_frag 9, indexes 32, missing_indexes 32, objects 32, partition_stats 32, privilege_guard 32, qs_intervals 32, qs_plans 32, qs_queries 32, qs_runtime_stats 32, qs_wait_stats 32, server_config 32, server_info 32, session_setup 32, stats_meta 32, stats_props_probe 32, use 425, version_query 32, wait_stats 32)
+  statements not in the manifest: 0
+  manifest fingerprint matches this collector&#x27;s manifest.py: yes
+  privilege guard failures: 0
+  result: PASS</pre><h3>Audit log intact <span class="v PASS">PASS</span></h3><pre>last hash 0f15354173bc1f27e12cb41146f08d835e91f26a550d418a0461f321c2e224db</pre><h3>No literals or values stored <span class="v PASS">PASS</span></h3><pre>Field check (re-run now on repository.sqlite): 375,214 values in 23 tables, 0 finding(s)
+  canary check: 20 canaries searched in the raw bytes of repository.sqlite, findings.json, 09_findings.txt, 07_collector_report.txt, collector.log
+  result: PASS (0 field finding(s), 0 canary hit(s))</pre><h3>No egress <span class="v PASS">PASS</span></h3><pre>Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 19 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+
+--- 3. Kernel trace (strace: every connect/sendto/sendmsg of every thread, incl. the driver&#x27;s C code)
+  kernel trace: collector loop, whole run (30 min)
+    internet  127.0.0.1:1433                   31 call(s)  allowed
+    local     &quot;/var/run/nscd/socket&quot;            3 call(s)  (Unix socket on this machine, not network)
+    AF_NETLINK                                  31 call(s)  (not an internet address)
+    result: PASS
+  kernel trace: collector final snapshot
+    internet  127.0.0.1:1433                    1 call(s)  allowed
+    local     &quot;/var/run/nscd/socket&quot;            3 call(s)  (Unix socket on this machine, not network)
+    AF_NETLINK                                   1 call(s)  (not an internet address)
+    result: PASS
+  kernel trace of: python -m analyzer /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite --html /tmp/report_traced.html (exit 0)
+    no network calls at all
+    result: PASS
+  kernel trace of: python -m collector.trustpack build /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite --probe lab/results/06_collector_probe.txt --scan lab/results/11_privacy_scan.txt --egress lab/results/12_egress.txt (exit 0)
+    no network calls at all
+    result: PASS
+</pre>
+</body></html>

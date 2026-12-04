@@ -1,0 +1,48 @@
+Gate 2 score: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+Window 2026-12-04 15:34 to 2026-12-04 16:05, 21 new findings, 6 standing (standing ones are not scored).
+
+  fault                  injected          rule                     result finding
+  f1_missing_index       2026-12-04 15:54  4 Missing index          HIT    #6 Sales.Orders (CustomerID) INCLUDE (OrderDate), estimated impact 99
+  f1_missing_index       2026-12-04 15:54  1 Plan regression        HIT    #13 Lab.usp_SalesOrdersByCustomer 30.0x slower per call since 2026-12-
+  f2_param_sniffing      2026-12-04 15:54  2 Parameter sniffing     HIT    #3 Lab.usp_GetOrdersByCustomer now runs a plan compiled for an atypic
+  f2_param_sniffing      2026-12-04 15:54  1 Plan regression        HIT    #2 Lab.usp_GetOrdersByCustomer 130x slower per call since 2026-12-04 
+  f3_stale_stats         2026-12-04 15:54  3 Stale statistics       HIT    #5 Lab.Events: 300,000 changes since last update (2 stats objects); a
+  f4_blocking            2026-12-04 15:54  6 Blocking               HIT    #7 Session 96 blocked 4 sessions for up to 127 s while holding an ope
+  f4_blocking            2026-12-04 15:54  9 Wait-stat shift        HIT    #12 Lock waits rose to 704 s per minute (baseline p95 5.0 s/min), most
+  f5_implicit_conversion 2026-12-04 15:54  5 Implicit conversion    HIT    #14 query 42353 (select accountid, balance from lab.accounts where …):
+  f6_spill               2026-12-04 15:54  7 tempdb spill           HIT    #4 Lab.usp_TopNotes writes 10.6 MB to tempdb per call (Sort spilling 
+  f7_index_hygiene       2026-12-04 15:54  8 Index hygiene          HIT    #18 Duplicate index on Lab.Accounts: IX_Accounts_Code (AccountCode) re
+  f7_index_hygiene       2026-12-04 15:54  8 Index hygiene          HIT    #19 Write-only index Lab.Accounts.IX_Accounts_Balance: 745 writes, 0 r
+  f8_fragmentation       2026-12-04 15:54  8 Index hygiene          HIT    #21 Fragmented index Lab.GuidTable.PK_GuidTable: 88% logical fragmenta
+  f9_config_change       2026-12-04 15:54  10 Configuration change  HIT    #10 max server memory (MB) changed from 2147483647 to 2048 (server has
+  f10_deploy             2026-12-04 15:54  11 Schema change / deplo HIT    #17 Deploy regressed Lab.usp_RecentNotes: code changed at 2026-12-04 1
+
+  explained  #1 rule 1 Lab.usp_EventsByType 4.8x slower per call since 2026-12-04 15:54 (same  (linked to #5)
+  explained  #8 rule 9 CPU waits rose to 72 s per minute (baseline p95 1.6 s/min), mostly SOS  (linked to #13, #2, #14, #4, #10)
+  explained  #9 rule 9 Parallelism waits rose to 72 s per minute (baseline p95 0.0 s/min), mo  (linked to #13, #2, #14, #4)
+  explained  #11 rule 1 Lab.usp_TopNotes 46.6x slower per call since the 2026-12-04 15:55-16:0  (linked to #4)
+  explained  #15 rule 11 Sales.Orders index FK_Sales_Orders_CustomerID dropped at 2026-12-04 15  (linked to #6, #13)
+  explained  #16 rule 11 Lab.Accounts index IX_Accounts_Code_Dup created; index IX_Accounts_Bal  (linked to #14, #18, #19)
+  explained  #20 rule 9 Latch waits rose to 38 s per minute (baseline p95 0.0 s/min), mostly L  (linked to #13, #2, #14, #4)
+
+  Time to detect (data cut off minute by minute after injection):
+    f10_deploy             rule 11: 0 min
+    f7_index_hygiene       rule 8: 0 min
+    f3_stale_stats         rule 3: 0 min
+    f4_blocking            rule 6: 0 min
+    f5_implicit_conversion rule 5: 0 min
+    f6_spill               rule 7: 0 min
+    f2_param_sniffing      rule 2: 0 min
+    f2_param_sniffing      rule 1: 0 min
+    f1_missing_index       rule 4: 1 min
+    f1_missing_index       rule 1: 1 min
+    f9_config_change       rule 10: 1 min
+    f8_fragmentation       rule 8: 3 min
+    f4_blocking            rule 9: 3 min
+    f7_index_hygiene       rule 8: 7 min
+
+  Baseline only (cut off at 2026-12-04 15:54:03, 20 snapshots): 0 new findings
+
+  Recall 14/14, false positives 0, baseline new findings 0: PASS
+
+GATE 2: PASS

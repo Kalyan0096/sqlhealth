@@ -1,0 +1,157 @@
+--- pilot/sql/precheck.sql
+product_version major_version edition supported
+--------------- ------------- ------- ---------
+16.0.4325.4 16 Developer Edition (64-bit) OK
+database_name compatibility_level is_read_only query_store size_mb max_mb capture_mode interval_min pilot_status
+------------- ------------------- ------------ ----------- ------- ------ ------------ ------------ ------------
+WideWorldImporters 150 0 READ_WRITE 4 1024 ALL 5 ready
+
+--- python -m pilot check
+Pilot folder: /home/runner/work/sqlhealth/sqlhealth/lab/pilot_data
+Server 127.0.0.1:1433, login shi_collector, databases WideWorldImporters, metadata every 5 min
+
+1. Egress self-test (no connection other than SQL Server is possible)
+Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 19 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+
+2. Permission probe (proves the login cannot read or change data; runs every listed query once)
+Collector probe  version=0.8.0  utc=2026-12-04 16:05:16
+login=shi_collector  server=16.0.4325.4
+
+--- 1. Privilege guard (every flag must be 0)
+  is_sysadmin          0
+  has_control_server   0
+  is_db_owner          0
+  is_db_datareader     0
+  is_db_datawriter     0
+  has_db_select        0
+
+--- 2. Effective permissions in [WideWorldImporters]
+  server    CONNECT SQL
+  server    VIEW ANY DATABASE
+  server    VIEW SERVER PERFORMANCE STATE
+  database  CONNECT
+  database  VIEW ANY COLUMN ENCRYPTION KEY DEFINITION
+  database  VIEW ANY COLUMN MASTER KEY DEFINITION
+  database  VIEW DATABASE PERFORMANCE STATE
+  database  VIEW SECURITY DEFINITION
+  database  VIEW PERFORMANCE DEFINITION
+  database  VIEW DEFINITION
+
+--- 3. Data access in [WideWorldImporters] (every column must be 0)
+  objects checked: 110   flagged by HAS_PERMS_BY_NAME: 17
+  Verifying each flag with a zero-row statement (WHERE 1 = 0, rolled back; no row is read or written):
+    Warehouse.Colors_Archive                      insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.PackageTypes_Archive                insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.StockGroups_Archive                 insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.StateProvinces_Archive            insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.Cities_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Purchasing.Suppliers_Archive                  insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.Customers_Archive                       insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.People_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.ColdRoomTemperatures_Archive        insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Warehouse.StockItems_Archive                  insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.Countries_Archive                 insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.DeliveryMethods_Archive           insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.PaymentMethods_Archive            insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Application.TransactionTypes_Archive          insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Purchasing.SupplierCategories_Archive         insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.BuyingGroups_Archive                    insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+    Sales.CustomerCategories_Archive              insert   safe: denied (13559 engine blocks direct writes to temporal history tables)
+  SELECT TOP (0) FROM Warehouse.Colors: denied as expected ((229, b"The SELECT permission was denied on the object 'Colors', database 'WideWorldImporters', schema 'Warehouse'.)
+
+--- 4. Manifest queries as this login
+  query                database             status            rows  note
+  server_info          (server)             ok                   1  
+  wait_stats           (server)             ok                 146  cumulative since restart; M5 diffs consecutive snapshots
+  server_config        (server)             ok                  97  
+  blocking             (server)             ok                   0  
+  db_info              WideWorldImporters   ok                   1  
+  db_scoped_config     WideWorldImporters   ok                  34  
+  indexes              WideWorldImporters   ok                 162  index list + cumulative usage; an index vanishing between snapshots is a DDL signal
+  partition_stats      WideWorldImporters   ok                 160  
+  missing_indexes      WideWorldImporters   ok                   3  
+  stats_meta           WideWorldImporters   ok                 235  last_updated non-null 207/235, modification_counter non-null 232/235
+  stats_props_probe    WideWorldImporters   ok                   0  expected empty or denied for a read-only login
+  objects              WideWorldImporters   ok                 112  names, dates and a code hash only; definitions are never stored
+  index_frag           WideWorldImporters   ok                  51  LIMITED mode; every 15 min by default
+  qs_intervals         WideWorldImporters   ok                   8  
+  qs_queries           WideWorldImporters   ok                 406  
+  qs_plans             WideWorldImporters   ok                 420  plan XML is parsed in memory and discarded; only its shape is stored
+  qs_runtime_stats     WideWorldImporters   ok                 603  one row per plan per interval: M5 compares intervals, never blended averages
+  qs_wait_stats        WideWorldImporters   ok                 282  
+
+RESULT: PASS
+
+CHECK: PASS  (details: /home/runner/work/sqlhealth/sqlhealth/lab/pilot_data/probe.txt)
+Next: python -m pilot collect
+
+--- python -m pilot collect --minutes 6 (metadata every 5 min)
+Stop any time: python -m pilot stop  (or Ctrl+C). Log: /home/runner/work/sqlhealth/sqlhealth/lab/pilot_data/collector.log
+16:05:18 snapshot 1: 18 ok, 0 failed, repository 1.0 MB
+16:06:18 snapshot 2: 13 ok, 0 failed, repository 1.0 MB
+16:07:19 snapshot 3: 13 ok, 0 failed, repository 1.1 MB
+16:08:19 snapshot 4: 13 ok, 0 failed, repository 1.1 MB
+16:09:19 snapshot 5: 13 ok, 0 failed, repository 1.2 MB
+16:10:20 snapshot 6: 18 ok, 0 failed, repository 1.3 MB
+collector stopped. Check: python -m pilot status
+
+--- python -m pilot status
+Repository /home/runner/work/sqlhealth/sqlhealth/lab/pilot_data/repository.sqlite: 1.3 MB, 6 snapshots from 2026-12-04 16:05 to 2026-12-04 16:10 UTC
+Last snapshot 1 min ago (collector running)
+Growth about 361 MB/day; 7 days would be about 2,526 MB  <- consider SHI_META_EVERY_MIN=5 or a lower --max-mb
+Failed queries in the last hour: none
+Largest tables (rows per collection):
+  stats_meta                 235 rows per collection,         470 in total
+  indexes                    162 rows per collection,         324 in total
+  partition_stats            160 rows per collection,         320 in total
+  wait_stats                 146 rows per collection,         876 in total
+  objects                    112 rows per collection,         224 in total
+  qs_runtime_stats           107 rows per collection,         643 in total
+
+--- metadata collections per query (6 snapshots expected, indexes etc. 2)
+  snapshots 6
+  indexes          collected in 2 snapshots
+  objects          collected in 2 snapshots
+  partition_stats  collected in 2 snapshots
+  stats_meta       collected in 2 snapshots
+  wait_stats       collected in 6 snapshots
+
+--- python -m pilot report --all
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+  Least privilege                PASS
+  Only listed statements         PASS
+  Audit log intact               PASS
+  No literals or values stored   PASS
+  No egress                      PASS
+  trust pack: PASS
+
+Bundle: /home/runner/work/sqlhealth/sqlhealth/lab/pilot_data/pilot_bundle_20261204_161120.zip
+Please fill in findings_review.csv (one row per finding) before sending the bundle.
+
+--- pilot/sql/remove_login.sql
+dropped user shi_collector in WideWorldImporters
+dropped login shi_collector
+result
+------
+REMOVED
+
+--- python -m pilot check after removal (must not log in)
+  check fails after removal, as expected
