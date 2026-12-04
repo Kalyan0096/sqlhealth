@@ -1,0 +1,46 @@
+Gate 2 score: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+Window 2026-12-04 05:39 to 2026-12-04 06:10, 15 new findings, 7 standing (standing ones are not scored).
+
+  fault                  injected          rule                     result finding
+  f1_missing_index       2026-12-04 05:59  4 Missing index          HIT    #3 Sales.Orders (CustomerID) INCLUDE (OrderDate), estimated impact 99
+  f1_missing_index       2026-12-04 05:59  1 Plan regression        HIT    #8 Lab.usp_SalesOrdersByCustomer 25.9x slower per call since 2026-12-
+  f2_param_sniffing      2026-12-04 05:59  2 Parameter sniffing     MISS
+  f2_param_sniffing      2026-12-04 05:59  1 Plan regression        MISS
+  f3_stale_stats         2026-12-04 05:59  3 Stale statistics       HIT    #2 Lab.Events: 300,000 changes since last update (2 stats objects); a
+  f4_blocking            2026-12-04 05:59  6 Blocking               HIT    #4 Session 94 blocked 4 sessions for up to 132 s (LCK_M_IS) while hol
+  f4_blocking            2026-12-04 05:59  9 Wait-stat shift        HIT    #6 Lock waits rose to 712 s per minute (baseline p95 4.9 s/min), most
+  f5_implicit_conversion 2026-12-04 05:59  5 Implicit conversion    HIT    #14 query 42352 (select accountid, balance from lab.accounts where …):
+  f6_spill               2026-12-04 05:59  7 tempdb spill           MISS
+  f7_index_hygiene       2026-12-04 05:59  8 Index hygiene          HIT    #12 Duplicate index on Lab.Accounts: IX_Accounts_Code (AccountCode) re
+  f7_index_hygiene       2026-12-04 05:59  8 Index hygiene          HIT    #13 Write-only index Lab.Accounts.IX_Accounts_Balance: 608 writes, 0 r
+  f8_fragmentation       2026-12-04 05:59  8 Index hygiene          MISS
+  f9_config_change       2026-12-04 05:59  10 Configuration change  HIT    #5 max server memory (MB) changed from 2147483647 to 2048 (server has
+  f10_deploy             2026-12-04 05:59  11 Schema change / deplo HIT    #11 Deploy regressed Lab.usp_RecentNotes: code changed at 2026-12-04 0
+
+  explained  #1 rule 1 Lab.usp_EventsByType 3.0x slower per call since 2026-12-04 05:55 (same  (linked to #2)
+  explained  #7 rule 9 Latch waits rose to 65 s per minute (baseline p95 0.2 s/min), mostly L  (linked to #8, #14)
+  explained  #9 rule 11 Sales.Orders index FK_Sales_Orders_CustomerID dropped at 2026-12-04 05  (linked to #3, #8)
+  explained  #10 rule 11 Lab.Accounts index IX_Accounts_Balance created; index IX_Accounts_Code  (linked to #14, #12, #13)
+  FALSE POS  #15 rule 4 Covering index suggestion: Lab.OrdersSkew (CustomerID) INCLUDE (Amount, Notes), 
+
+  Time to detect (data cut off minute by minute after injection):
+    f7_index_hygiene       rule 8: 0 min
+    f9_config_change       rule 10: 0 min
+    f10_deploy             rule 11: 0 min
+    f3_stale_stats         rule 3: 0 min
+    f4_blocking            rule 6: 0 min
+    f1_missing_index       rule 4: 1 min
+    f4_blocking            rule 9: 3 min
+    f5_implicit_conversion rule 5: 5 min
+    f1_missing_index       rule 1: 6 min
+    f7_index_hygiene       rule 8: 9 min
+    f2_param_sniffing      rule 2: not detected before 2026-12-04 06:10
+    f2_param_sniffing      rule 1: not detected before 2026-12-04 06:10
+    f6_spill               rule 7: not detected before 2026-12-04 06:10
+    f8_fragmentation       rule 8: not detected before 2026-12-04 06:10
+
+  Baseline only (cut off at 2026-12-04 05:59:06, 20 snapshots): 0 new findings
+
+  Recall 10/14, false positives 1, baseline new findings 0: FAIL
+
+GATE 2: FAIL

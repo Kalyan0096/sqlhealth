@@ -1,0 +1,86 @@
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f1 injected 2026-12-04 05:59:06.9389699
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+Object 'Lab.usp_GetOrdersByCustomer' was successfully marked for recompilation.
+Orders Total AnyNote
+------ ----- -------
+400000 198996000.00 synthetic                                                                                                                                                                                               
+
+(1 rows affected)
+status at_utc
+------ ------
+f2 injected 2026-12-04 05:59:07.6111767
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(300000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f3 injected 2026-12-04 05:59:09.1289303
+
+(1 rows affected)
+Blocking session started for 3 minutes (logs/f4_blocking.log)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f5 injected 2026-12-04 05:59:09.3058962
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f6 injected 2026-12-04 05:59:09.4048955
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f7 injected 2026-12-04 05:59:09.8276353
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(100000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f8 injected 2026-12-04 05:59:10.2067556
+
+(1 rows affected)
+Changed database context to 'master'.
+Configuration option 'max server memory (MB)' changed from 2147483647 to 2048. Run the RECONFIGURE statement to install.
+
+(1 rows affected)
+status at_utc
+------ ------
+f9 injected 2026-12-04 05:59:10.3207869
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f10 injected 2026-12-04 05:59:10.4148217
+
+(1 rows affected)

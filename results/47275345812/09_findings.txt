@@ -1,0 +1,246 @@
+SQL Health Intelligence: findings for /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+Window 2026-12-04 05:39 to 2026-12-04 06:10 UTC, 32 snapshots. 15 new finding(s), 7 standing.
+
+===== What changed (new in this window)
+
+#1 [HIGH] Rule 1 Plan regression: Lab.usp_EventsByType 3.0x slower per call since 2026-12-04 05:55 (same plan
+    shape, cost exploded), about 1,434 s of extra elapsed time per hour
+    first seen 2026-12-04 05:55, last seen 2026-12-04 06:10
+    - Whole query, before vs after 2026-12-04 05:55: reads/exec 2,774 -> 52,388, ms/exec 27.6 -> 84.1, 6,345
+      executions after.
+    - Plan 843 (same shape as plan 615). First ran in the 2026-12-04 05:55 interval: reads/exec 2 -> 956,801
+      (478,400x), ms/exec 0.1 -> 932.6, 313 execs; worse on reads, duration, cpu.
+    - Same operators as the healthy plan but far more work per call: the estimates no longer match the data
+      (the stale-statistics signature).
+    - Plan 844 (new shape: 1 scan / 0 seek, parallel; before: 0 scan / 2 seek). First ran in the 2026-12-04
+      05:55 interval: reads/exec 2,774 -> 8,102 (2.9x), ms/exec 27.6 -> 52.2, 3,036 execs; worse on cpu.
+    - Cause: statistics on Lab.Events went stale at 2026-12-04 05:59.
+    > Update statistics on Lab.Events (see the Stale statistics finding).
+    related: #2, #7
+
+#2 [HIGH] Rule 3 Stale statistics: Lab.Events: 300,000 changes since last update (2 stats objects); automatic
+    updates are off
+    first seen 2026-12-04 05:59, last seen 2026-12-04 06:10
+    - IX_Events_Type: last updated 2026-12-04 05:39, modification_counter 0 -> 300,000 (threshold 22,361 for
+      500,000 rows), NORECOMPUTE
+    - PK__Events__7944C8705DB9E855: last updated 2026-12-04 05:39, modification_counter 0 -> 300,000
+      (threshold 22,361 for 500,000 rows), NORECOMPUTE
+    - Table rows 200,000 -> 500,000 in the window.
+    - Crossed the auto-update threshold at 2026-12-04 05:59.
+    - Impact: Lab.usp_EventsByType regressed from 2026-12-04 05:55 (3.0x slower per call).
+    > UPDATE STATISTICS Lab.Events WITH FULLSCAN;  -- or a large SAMPLE on big tables
+    > Running UPDATE STATISTICS without NORECOMPUTE also clears the flag, so automatic updates resume
+      (PK__Events__7944C8705DB9E855, IX_Events_Type).
+    related: #1
+
+#3 [HIGH] Rule 4 Missing index: Sales.Orders (CustomerID) INCLUDE (OrderDate), estimated impact 99%; index
+    FK_Sales_Orders_CustomerID on CustomerID was dropped at 2026-12-04 05:59
+    first seen 2026-12-04 05:59, last seen 2026-12-04 06:10
+    - sys.dm_db_missing_index_* first seen 2026-12-04 05:59: 3,380 seeks/scans would have used it (18,596/hour
+      in the window), avg cost 0.63.
+    - Schema change: FK_Sales_Orders_CustomerID (CustomerID) on Sales.Orders disappeared between snapshots,
+      first missing at 2026-12-04 05:59.
+    > CREATE INDEX FK_Sales_Orders_CustomerID ON Sales.Orders (CustomerID) INCLUDE (OrderDate);  -- recreates
+      the dropped index, with the suggested INCLUDE
+    > Test on a copy first; check write overhead on busy tables.
+    related: #8, #9
+
+#4 [HIGH] Rule 6 Blocking: Session 94 blocked 4 sessions for up to 132 s (LCK_M_IS) while holding an open
+    transaction on Lab.OrdersSkew (no longer active)
+    first seen 2026-12-04 05:59, last seen 2026-12-04 06:01
+    - Seen in 3 snapshots from 2026-12-04 05:59 to 2026-12-04 06:01; the longest wait means it started about
+      2026-12-04 05:59.
+    - Head blocker 94: status running, 1 open transaction(s), command WAITFOR, wait WAITFOR, program 'SQLCMD',
+      current statement: WAITFOR DELAY '?';
+    - Blocked work: Lab.usp_GetOrdersByCustomer; waiting on OBJECT: 5:1835153583:0 = Lab.OrdersSkew.
+    - Query Store Lock waits in those intervals: Lab.usp_GetOrdersByCustomer 719 s; query 42098 15 s
+    > The head session waited (WAITFOR) inside an open transaction. Find the caller ('SQLCMD') and make it
+      commit or roll back before waiting on anything (user input, sleeps, remote calls).
+    > Keep transactions short and avoid table-level lock hints (TABLOCKX) on hot tables.
+    > Readers are waiting on writers and READ_COMMITTED_SNAPSHOT is off; turning it on stops reads from
+      blocking behind writes (test tempdb load first).
+    related: #6
+
+#5 [HIGH] Rule 10 Configuration change: max server memory (MB) changed from 2147483647 to 2048 (server has
+    4,916 MB)
+    first seen 2026-12-04 05:59, last seen 2026-12-04 05:59
+    - server setting max server memory (MB): 2147483647 -> 2048, first seen at 2026-12-04 05:59.
+    - The buffer pool and memory grants now share 2,048 MB, 42% of the machine's RAM.
+    > To undo: EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE;
+    > Typical setting: total RAM minus 10-20% (at least 4 GB) for the OS and other services.
+    > Find who changed it (default trace / audit) and record the intended value.
+
+#6 [HIGH] Rule 9 Wait-stat shift: Lock waits rose to 712 s per minute (baseline p95 4.9 s/min), mostly
+    LCK_M_IS, LCK_M_X (no longer active)
+    first seen 2026-12-04 06:02, last seen 2026-12-04 06:02
+    - Server wait counters diffed between snapshots: 1 interval(s) above 5x baseline from 2026-12-04 06:02 to
+      2026-12-04 06:02; total 724 s of extra waiting.
+    - Matches blocking by session 94 (2026-12-04 05:59): lock waits are counted when each blocked request
+      finally gets its lock.
+    > See the linked Blocking finding.
+    related: #4
+
+#7 [HIGH] Rule 9 Wait-stat shift: Latch waits rose to 65 s per minute (baseline p95 0.2 s/min), mostly
+    LATCH_EX, LATCH_SH (no longer active)
+    first seen 2026-12-04 06:02, last seen 2026-12-04 06:09
+    - Server wait counters diffed between snapshots: 8 interval(s) above 5x baseline from 2026-12-04 06:02 to
+      2026-12-04 06:09; total 363 s of extra waiting.
+    - Starts with: Plan regression on Lab.usp_SalesOrdersByCustomer; Plan regression on Lab.usp_EventsByType;
+      Implicit conversion on query 42352 (select accountid, balance from lab.accounts where …)
+    > Fix the linked findings first; this shift should follow.
+    related: #8, #1, #14
+
+#8 [MEDIUM] Rule 1 Plan regression: Lab.usp_SalesOrdersByCustomer 25.9x slower per call since 2026-12-04 05:55
+    (new plan shape), about 163 s of extra elapsed time per hour
+    first seen 2026-12-04 05:55, last seen 2026-12-04 06:10
+    - Whole query, before vs after 2026-12-04 05:55: reads/exec 220 -> 473, ms/exec 0.3 -> 6.8, 6,280
+      executions after.
+    - Plan 839 (new shape: 1 scan / 0 seek; before: 0 scan / 2 seek). First ran in the 2026-12-04 05:55
+      interval: reads/exec 220 -> 692 (3.1x), ms/exec 0.3 -> 12.3, 3,380 execs; worse on duration, cpu.
+    - Cause: index FK_Sales_Orders_CustomerID (CustomerID) on Sales.Orders disappeared at 2026-12-04 05:59.
+    > Recreate the dropped index (see the Missing index finding on Sales.Orders).
+    > Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42109, @plan_id = 614;
+      remove the force once the cause is fixed.
+    related: #3, #7, #9
+
+#9 [MEDIUM] Rule 11 Schema change / deploy: Sales.Orders index FK_Sales_Orders_CustomerID dropped at
+    2026-12-04 05:59
+    first seen 2026-12-04 05:59, last seen 2026-12-04 05:59
+    - altered: change time 2026-12-04 05:59, first seen in the snapshot at 2026-12-04 05:59.
+    - index FK_Sales_Orders_CustomerID dropped (CustomerID): change time 2026-12-04 05:59, first seen in the
+      snapshot at 2026-12-04 05:59.
+    > See the linked findings: they start with this change.
+    related: #3, #8
+
+#10 [MEDIUM] Rule 11 Schema change / deploy: Lab.Accounts index IX_Accounts_Code_Dup created; index
+    IX_Accounts_Balance created at 2026-12-04 05:59
+    first seen 2026-12-04 05:59, last seen 2026-12-04 05:59
+    - altered: change time 2026-12-04 05:59, first seen in the snapshot at 2026-12-04 05:59.
+    - index IX_Accounts_Code_Dup created (AccountCode): change time 2026-12-04 05:59, first seen in the
+      snapshot at 2026-12-04 05:59.
+    - index IX_Accounts_Balance created (Balance): change time 2026-12-04 05:59, first seen in the snapshot at
+      2026-12-04 05:59.
+    > See the linked findings: they start with this change.
+    related: #14, #12, #13
+
+#11 [MEDIUM] Rule 11 Schema change / deploy: Deploy regressed Lab.usp_RecentNotes: code changed at 2026-12-04
+    05:59, 136x slower per call (about 74 s extra per hour)
+    first seen 2026-12-04 05:59, last seen 2026-12-04 05:59
+    - code changed: change time 2026-12-04 05:59, first seen in the snapshot at 2026-12-04 05:59.
+    - Per call before vs after: reads 16 -> 798, ms 0.6 -> 86.1 (287 calls after).
+    - Before: query 42113, plan 620: 1 scan / 1 seek, 16 reads per execution.
+    - After: query 42353, plan 869: 1 scan / 0 seek, 798 reads per execution.
+    > Roll back to the previous version, or compare the before/after plans above: a seek that became a scan
+      usually means a predicate is no longer SARGable (a function or calculation on the column).
+
+#12 [MEDIUM] Rule 8 Index hygiene: Duplicate index on Lab.Accounts: IX_Accounts_Code (AccountCode) repeats
+    IX_Accounts_Code_Dup (AccountCode)
+    first seen 2026-12-04 05:59, last seen 2026-12-04 06:10
+    - IX_Accounts_Code: keys (AccountCode), 3,769 reads, 3,244 writes since tracking began
+    - IX_Accounts_Code_Dup: keys (AccountCode), 917 reads, 0 writes since tracking began; created 2026-12-04
+      05:59
+    - Every write to the table maintains both; the optimizer needs only one.
+    > DROP INDEX IX_Accounts_Code_Dup ON Lab.Accounts;  -- after checking its INCLUDE columns and that no
+      query hints it by name
+    related: #10
+
+#13 [MEDIUM] Rule 8 Index hygiene: Write-only index Lab.Accounts.IX_Accounts_Balance: 608 writes, 0 reads
+    since it was created at 2026-12-04 05:59
+    first seen 2026-12-04 05:59, last seen 2026-12-04 06:10
+    - sys.dm_db_index_usage_stats: user_seeks/scans/lookups 0, user_updates 0 -> 608.
+    - Usage counters restart with SQL Server; judge an index over a full business cycle (month-end, reports)
+      before dropping it.
+    > If it stays unread: DROP INDEX IX_Accounts_Balance ON Lab.Accounts; (script it out first).
+    related: #10
+
+#14 [MEDIUM] Rule 5 Implicit conversion: query 42352 (select accountid, balance from lab.accounts where …):
+    Lab.Accounts.AccountCode is converted to nvarchar(20) on every row, so the index can't be seeked (577
+    reads/call)
+    first seen 2026-12-04 06:00, last seen 2026-12-04 06:10
+    - Plan warning PlanAffectingConvert (ConvertIssue="Seek Plan") in plan(s) 868:
+      CONVERT_IMPLICIT(nvarchar(20), AccountCode).
+    - Parameters as the application declares them: @c nvarchar(?).
+    - 917 executions from 2026-12-04 06:00: 577 reads and 54.4 ms per call.
+    - The same statement with @c varchar(?) (query 42114) costs 3 reads and 0.0 ms per call.
+    > Send the parameter as the column's type (the column is not nvarchar(20)); in ADO.NET/ORMs that usually
+      means DbType.AnsiString / varchar for varchar columns.
+    > If AccountCode really needs Unicode, change the column to nvarchar instead, and rebuild its indexes.
+    related: #7, #10
+
+#15 [LOW] Rule 4 Missing index: Covering index suggestion: Lab.OrdersSkew (CustomerID) INCLUDE (Amount,
+    Notes), estimated impact 99%
+    first seen 2026-12-04 05:59, last seen 2026-12-04 06:10
+    - sys.dm_db_missing_index_* first seen 2026-12-04 05:59: 17 seeks/scans would have used it (22/hour in the
+      window), avg cost 22.73.
+    - An index already leads on CustomerID: IX_OrdersSkew_Customer. The optimizer wants the extra columns
+      included, or chose not to use it.
+    > Check whether widening IX_OrdersSkew_Customer with INCLUDE (Amount, Notes) is worth the write cost;
+      first look for a plan-choice problem (rule 2).
+
+===== Standing issues (already present at the start of the window)
+
+#16 [HIGH] Rule 7 tempdb spill: Lab.usp_TopNotes writes 45.7 MB to tempdb per call (Sort spilling past its
+    memory grant), 854 calls since 2026-12-04 05:35
+    first seen 2026-12-04 05:35, last seen 2026-12-04 06:10
+    - Memory actually used per call 134.4 MB against 45.7 MB written to tempdb: the grant was sized for far
+      fewer rows.
+    > Fix the row estimate the grant is based on: TOP or predicates on local variables are guessed (TOP = 100
+      rows); pass them as parameters or add OPTION (RECOMPILE).
+    > If the estimate can't be fixed, OPTION (MIN_GRANT_PERCENT = n) on this statement; memory grant feedback
+      (compat 150+) helps only when sizes are stable.
+
+#17 [LOW] Rule 4 Missing index: Covering index suggestion: Lab.Events (EventType) INCLUDE (Payload), estimated
+    impact 99%
+    first seen 2026-12-04 05:39, last seen 2026-12-04 06:10
+    - sys.dm_db_missing_index_* first seen 2026-12-04 05:39: 16,396 seeks/scans would have used it
+      (31,643/hour in the window), avg cost 3.24.
+    - An index already leads on EventType: IX_Events_Type. The optimizer wants the extra columns included, or
+      chose not to use it.
+    > Check whether widening IX_Events_Type with INCLUDE (Payload) is worth the write cost; first look for a
+      plan-choice problem (rule 2).
+
+#18 [LOW] Rule 8 Index hygiene: Overlapping index on Sales.OrderLines: IX_Sales_OrderLines_AllocatedStockItems
+    (StockItemID) is a left prefix of IX_Sales_OrderLines_Perf_20160301_02 (StockItemID, PickingCompletedWhen)
+    first seen 2026-12-04 05:39, last seen 2026-12-04 06:10
+    - IX_Sales_OrderLines_AllocatedStockItems: keys (StockItemID), 0 reads, 0 writes since tracking began
+    - IX_Sales_OrderLines_Perf_20160301_02: keys (StockItemID,PickingCompletedWhen), 0 reads, 0 writes since
+      tracking began
+    - Every write to the table maintains both; the optimizer needs only one.
+    > DROP INDEX IX_Sales_OrderLines_AllocatedStockItems ON Sales.OrderLines;  -- after checking its INCLUDE
+      columns and that no query hints it by name
+
+#19 [LOW] Rule 8 Index hygiene: Fragmented index Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_01: 62%
+    logical fragmentation over 1,220 pages
+    first seen 2026-12-04 05:39, last seen 2026-12-04 06:10
+    - dm_db_index_physical_stats (LIMITED): 62.3% / 1,220 pages at 2026-12-04 05:39 -> 62.3% / 1,220 pages at
+      2026-12-04 06:07.
+    > ALTER INDEX IX_Sales_OrderLines_Perf_20160301_01 ON Sales.OrderLines REBUILD;  -- REORGANIZE is enough
+      below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#20 [LOW] Rule 8 Index hygiene: Fragmented index Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_02: 99%
+    logical fragmentation over 1,240 pages
+    first seen 2026-12-04 05:39, last seen 2026-12-04 06:10
+    - dm_db_index_physical_stats (LIMITED): 98.8% / 1,240 pages at 2026-12-04 05:39 -> 98.8% / 1,240 pages at
+      2026-12-04 06:07.
+    > ALTER INDEX IX_Sales_OrderLines_Perf_20160301_02 ON Sales.OrderLines REBUILD;  -- REORGANIZE is enough
+      below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#21 [LOW] Rule 8 Index hygiene: Fragmented index Sales.Invoices.PK_Sales_Invoices: 86% logical fragmentation
+    over 11,357 pages
+    first seen 2026-12-04 05:39, last seen 2026-12-04 06:10
+    - dm_db_index_physical_stats (LIMITED): 85.6% / 11,357 pages at 2026-12-04 05:39 -> 85.6% / 11,357 pages
+      at 2026-12-04 06:07.
+    > ALTER INDEX PK_Sales_Invoices ON Sales.Invoices REBUILD;  -- REORGANIZE is enough below ~30%
+    > For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range
+      scans from disk; it is rarely why a single query is slow.
+
+#22 [LOW] Rule 10 Configuration change: cost threshold for parallelism is still the default 5, so cheap
+    queries go parallel
+    first seen 2026-12-04 05:39, last seen 2026-12-04 06:10
+    - sys.configurations value_in_use = 5 for the whole window.
+    > Start around 50 and tune from Query Store CXPACKET/CXCONSUMER waits.
+
