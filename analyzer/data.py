@@ -2,7 +2,9 @@
 
 Everything is read once. `until` cuts the data off at a point in time, so the same
 repository can be analysed "as it looked" at any moment (Gate 2 uses this to prove the
-rules stay quiet on the healthy baseline).
+rules stay quiet on the healthy baseline). `since` (or `hours`) starts the window later, so a
+long pilot repository can be analysed a day at a time; Query Store baselines still use the
+history before the window.
 """
 import datetime as dt
 import re
@@ -30,9 +32,11 @@ def plan_tables(operators):
 
 
 class Repo:
-    def __init__(self, path, until=None):
+    def __init__(self, path, until=None, since=None, hours=None):
         self.path = path
         self.until = ts(until) if until else None
+        self.since = ts(since) if since else None
+        self.hours = hours
         db = sqlite3.connect(path)
         db.row_factory = sqlite3.Row
         self.db = db
@@ -101,6 +105,18 @@ class Repo:
             t = ts(r["started_at_utc"])
             if self.until is None or t <= self.until:
                 self.snap_time[r["snapshot_id"]] = t
+        if self.hours and self.snap_time:
+            since = max(self.snap_time.values()) - dt.timedelta(hours=self.hours)
+            self.since = max(self.since, since) if self.since else since
+        if self.since and self.snap_time:
+            # Start at the latest snapshot at or before `since` that collected the metadata tables, so
+            # the window's first snapshot is complete (SHI_META_EVERY_MIN) and "standing" stays standing.
+            full = {r[0] for r in self.db.execute(
+                "SELECT DISTINCT snapshot_id FROM query_runs WHERE query_name = 'indexes' AND status = 'ok'")} \
+                if "query_runs" in self.tables else set(self.snap_time)
+            starts = [sid for sid, t in self.snap_time.items() if t <= self.since and sid in full]
+            first = max(starts) if starts else min(self.snap_time)
+            self.snap_time = {sid: t for sid, t in self.snap_time.items() if sid >= first}
         self.snap_ids = sorted(self.snap_time)
 
     def _load_query_store(self):

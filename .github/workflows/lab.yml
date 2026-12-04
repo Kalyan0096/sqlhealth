@@ -37,7 +37,7 @@ jobs:
         run: |
           sudo apt-get install -y -q strace > /dev/null
           pip install -r collector/requirements.txt pytest reportlab
-          python -m pytest collector/tests analyzer/tests -q
+          python -m pytest collector/tests analyzer/tests pilot/tests -q
 
       - name: Run lab
         working-directory: lab

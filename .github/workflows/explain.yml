@@ -43,7 +43,7 @@ jobs:
           sudo apt-get install -y -q strace > /dev/null
           pip install --prefer-binary pytest llama-cpp-python \
             --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
-          python -m pytest collector/tests analyzer/tests -q
+          python -m pytest collector/tests analyzer/tests pilot/tests -q
 
       - name: Explain under strace
         run: |

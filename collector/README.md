@@ -36,6 +36,8 @@ Read-only snapshot collector. It connects as a least-privilege login, runs only 
 
 ## Usage
 
+For a pilot on a customer server, use the pilot kit instead: `pilot/README.md` (`python -m pilot check / collect / status / report`).
+
 ```bash
 pip install -r collector/requirements.txt
 export SHI_PASSWORD=...   # SHI_SERVER, SHI_PORT, SHI_USER, SHI_DATABASES optional

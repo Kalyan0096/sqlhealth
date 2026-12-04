@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full lab run (M3 lab + M4 collector + M5 rules + M8 privacy scan + M9 trust pack), start to finish. Used by GitHub Actions; also works on a VM.
+# Full lab run (M3 lab + M4 collector + M5 rules + M8 privacy scan + M9 trust pack + pilot kit), start to finish. Used by GitHub Actions; also works on a VM.
 #   BASELINE_MINUTES=20 FAULT_MINUTES=10 ./ci_run.sh
 set -uo pipefail
 BASELINE=${BASELINE_MINUTES:-20}
@@ -109,5 +109,32 @@ cat results/13_audit.txt
    --scan lab/results/11_privacy_scan.txt --egress lab/results/12_egress.txt \
    --html lab/results/trust_pack.html --pdf lab/results/trust_pack.pdf) > results/14_trust_pack.txt 2>&1 || echo "!! trust pack FAILED"
 cat results/14_trust_pack.txt
+step "12. Pilot kit against the live lab: pre-check, check, collect, status, report, login removal"
+# Last step: it removes the collector login. Env settings above override pilot.env; SHI_META_EVERY_MIN=5
+# comes from pilot.env, so this also exercises metadata every 5 minutes on a live server.
+PILOT_DIR="$PWD/pilot_data"; rm -rf "$PILOT_DIR"; mkdir -p "$PILOT_DIR"
+cp ../pilot/pilot.env.example "$PILOT_DIR/pilot.env"
+pilot() { (cd .. && SHI_PILOT_DIR="$PILOT_DIR" $PY -m pilot "$@"); }
+{
+  echo "--- pilot/sql/precheck.sql"; ./run_sql.sh ../pilot/sql/precheck.sql || echo "!! precheck FAILED"
+  echo; echo "--- python -m pilot check"; pilot check || echo "!! pilot check FAILED"
+  echo; echo "--- python -m pilot collect --minutes 6 (metadata every 5 min)"; pilot collect --minutes 6 | tail -8
+  echo; echo "--- python -m pilot status"; pilot status || echo "!! pilot status FAILED"
+  echo; echo "--- metadata collections per query (6 snapshots expected, indexes etc. 2)"
+  $PY - "$PILOT_DIR/repository.sqlite" <<'PYEOF'
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+n = db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0]
+print(f"  snapshots {n}")
+for q, c in db.execute("SELECT query_name, COUNT(DISTINCT snapshot_id) FROM query_runs WHERE status = 'ok' "
+                       "AND query_name IN ('indexes','stats_meta','objects','partition_stats','wait_stats') GROUP BY 1"):
+    print(f"  {q:<16} collected in {c} snapshots")
+PYEOF
+  echo; echo "--- python -m pilot report --all"; pilot report --all | tail -14
+  echo; echo "--- pilot/sql/remove_login.sql"; ./run_sql.sh ../pilot/sql/remove_login.sql || echo "!! remove_login FAILED"
+  echo; echo "--- python -m pilot check after removal (must not log in)"
+  if pilot check > /dev/null 2>&1; then echo "!! pilot check still PASSES after removal"; else echo "  check fails after removal, as expected"; fi
+} > results/17_pilot_kit.txt 2>&1
+cat results/17_pilot_kit.txt
 ls -la "$REPO_DB"
 echo "done"
