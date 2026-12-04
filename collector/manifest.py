@@ -268,6 +268,12 @@ JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = w
 WHERE i.end_time >= %(since)s""", key=("wait_stats_id",), incremental=True, min_major=14),
 ]
 
+# Session options, sent first on every connection: never wait long on a lock, always lose a
+# deadlock, never truncate text before it is redacted.
+SESSION_SETUP = "SET LOCK_TIMEOUT 5000; SET DEADLOCK_PRIORITY LOW; SET TEXTSIZE 2147483647;"
+
+VERSION_QUERY = "SELECT CAST(SERVERPROPERTY('ProductMajorVersion') AS int) AS v"
+
 # Run once per session before anything else. The collector refuses to continue if any of
 # these is 1 (it must never run with more privilege than it needs).
 PRIVILEGE_GUARD = """

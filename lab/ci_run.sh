@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full lab run (M3 lab + M4 collector + M5 rules + M8 privacy scan), start to finish. Used by GitHub Actions; also works on a VM.
+# Full lab run (M3 lab + M4 collector + M5 rules + M8 privacy scan + M9 trust pack), start to finish. Used by GitHub Actions; also works on a VM.
 #   BASELINE_MINUTES=20 FAULT_MINUTES=10 ./ci_run.sh
 set -uo pipefail
 BASELINE=${BASELINE_MINUTES:-20}
@@ -10,6 +10,10 @@ STOP_FILE=/tmp/shi_collector_stop
 mkdir -p results logs
 rm -f "$STOP_FILE"
 step() { echo; echo "=== $(date -u +%H:%M:%S) $*"; }
+# M9: run a command under strace (every connect/sendto of every thread) when available.
+traced() { local log=$1; shift
+  if command -v strace >/dev/null; then strace -f -qq -s 1 -e trace=connect,sendto,sendmsg -o "$log" "$@"; else "$@"; fi; }
+ALLOW="127.0.0.1:1433"
 
 step "1. SQL Server + WideWorldImporters"
 ./setup_vm.sh 2>&1 | tee results/00_setup.txt || exit 1
@@ -32,7 +36,7 @@ sleep 30
 if grep -l "^Msg " logs/workload_*.log; then
   echo "!! workload sessions failed at start:"; tail -n 5 logs/workload_*.log; exit 1
 fi
-(cd .. && exec $PY -m collector.snapshot loop --repo "$REPO_DB" --label lab --every 60 \
+(cd .. && traced lab/logs/collector.strace $PY -m collector.snapshot loop --repo "$REPO_DB" --label lab --every 60 \
    --max-minutes $((BASELINE + FAULT + 20)) --stop-file "$STOP_FILE") > logs/collector.log 2>&1 &
 COLLECTOR_PID=$!
 # M8: canary statements (literals in every form) during the baseline; the privacy scan in
@@ -64,7 +68,7 @@ tail -n 3 logs/workload_*.log logs/f4_blocking*.log logs/canary_queries.log > re
 step "8. M4: final snapshot, ground truth, collector report"
 sleep 60                       # let one more snapshot pick up the last Query Store flush
 touch "$STOP_FILE"; wait "$COLLECTOR_PID"
-(cd .. && $PY -m collector.snapshot once --repo "$REPO_DB" --label final) >> logs/collector.log 2>&1
+(cd .. && traced lab/logs/final.strace $PY -m collector.snapshot once --repo "$REPO_DB" --label final) >> logs/collector.log 2>&1
 docker exec -i sqllab /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C \
   -d WideWorldImporters -h -1 -W -s '|' \
   -Q "SET NOCOUNT ON; SELECT fault, action, CONVERT(varchar(19), at_utc, 120) FROM Lab.FaultLog ORDER BY id" \
@@ -74,7 +78,7 @@ docker exec -i sqllab /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQ
 cat results/07_collector_report.txt
 cp logs/collector.log results/08_collector_log.txt
 step "9. M5: rules engine findings + Gate 2 score"
-(cd .. && $PY -m analyzer "$REPO_DB" --json lab/results/findings.json) > results/09_findings.txt 2>&1
+(cd .. && $PY -m analyzer "$REPO_DB" --json lab/results/findings.json --html lab/results/report.html) > results/09_findings.txt 2>&1
 (cd .. && $PY -m analyzer.score "$REPO_DB") > results/10_gate2_score.txt 2>&1 || echo "!! Gate 2 did not pass"
 cat results/10_gate2_score.txt
 step "10. M8: privacy scan (field check + canaries in the raw bytes)"
@@ -82,5 +86,27 @@ step "10. M8: privacy scan (field check + canaries in the raw bytes)"
    --extra lab/results/findings.json lab/results/09_findings.txt lab/results/07_collector_report.txt \
            lab/logs/collector.log) > results/11_privacy_scan.txt 2>&1 || echo "!! privacy scan FAILED"
 cat results/11_privacy_scan.txt
+step "11. M9: egress self-test, kernel traces, audit log, trust pack"
+(cd .. && $PY -m collector.egress selftest --report lab/results/12_egress.txt) || echo "!! egress self-test FAILED"
+{ echo; echo "--- 3. Kernel trace (strace: every connect/sendto/sendmsg of every thread, incl. the driver's C code)"; } >> results/12_egress.txt
+if command -v strace >/dev/null; then
+  (cd .. && $PY -m collector.egress summarize lab/logs/collector.strace --allow "$ALLOW" --report lab/results/12_egress.txt \
+     --title "collector loop, whole run ($((BASELINE + FAULT)) min)")
+  (cd .. && $PY -m collector.egress summarize lab/logs/final.strace --allow "$ALLOW" --report lab/results/12_egress.txt \
+     --title "collector final snapshot")
+  (cd .. && $PY -m collector.egress trace --allow "$ALLOW" --report lab/results/12_egress.txt --log lab/logs/analyzer.strace \
+     -- $PY -m analyzer "$REPO_DB" --html /tmp/report_traced.html) > /dev/null
+  (cd .. && $PY -m collector.egress trace --allow "$ALLOW" --report lab/results/12_egress.txt --log lab/logs/trustpack.strace \
+     -- $PY -m collector.trustpack build "$REPO_DB") > /dev/null
+else
+  echo "  strace not installed: kernel trace skipped" >> results/12_egress.txt
+fi
+cat results/12_egress.txt
+(cd .. && $PY -m collector.audit verify "$REPO_DB") > results/13_audit.txt 2>&1 || echo "!! audit verify FAILED"
+cat results/13_audit.txt
+(cd .. && $PY -m collector.trustpack build "$REPO_DB" --probe lab/results/06_collector_probe.txt \
+   --scan lab/results/11_privacy_scan.txt --egress lab/results/12_egress.txt \
+   --html lab/results/trust_pack.html --pdf lab/results/trust_pack.pdf) > results/14_trust_pack.txt 2>&1 || echo "!! trust pack FAILED"
+cat results/14_trust_pack.txt
 ls -la "$REPO_DB"
 echo "done"

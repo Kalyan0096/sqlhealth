@@ -1,4 +1,4 @@
-# Collector (M4)
+# Collector (M4, M8, M9)
 
 Read-only snapshot collector. It connects as a least-privilege login, runs only the queries listed in `manifest.py`, and writes them to a local SQLite repository. Nothing leaves the machine.
 
@@ -15,6 +15,16 @@ Read-only snapshot collector. It connects as a least-privilege login, runs only 
 | No values in error text | `privacy.redact_error` keeps the error number and wording; quoted parts and numbers become `?`. Applied where errors are written. |
 | Every stored field is accounted for | `fields.py` classifies every column of every table; `python -m collector.scan repository.sqlite` checks each value against its class and fails on any unclassified column. The lab also runs canary queries and searches the raw database bytes for their values (M8). |
 | Polite on the server | `LOCK_TIMEOUT 5000`, `DEADLOCK_PRIORITY LOW`, one connection, incremental Query Store reads. |
+
+## Trust pack (M9)
+
+| Evidence | Command | What it proves |
+|---|---|---|
+| Field manifest | `python -m collector.trustpack manifest` → `docs/field_manifest.md` | Every stored column and the kind of value it can hold; what is never stored. |
+| Audit log | `python -m collector.audit verify repository.sqlite` | Hash chain over every collector run and snapshot: endpoint contacted, privilege guard result, every statement sent (matched by SHA-256 to `manifest.py`), rows written per table. |
+| Egress self-test | `python -m collector.egress selftest` | Only the SQL Server driver imports network code; a socket guard (on in every collector run) refuses any other connection or name lookup before a packet is sent. |
+| Kernel trace (Linux) | `python -m collector.egress trace --allow host:1433 -- <command>` | strace lists every connect/sendto of every thread, including the driver's C code: only the SQL Server endpoint appears. |
+| Trust pack | `python -m collector.trustpack build repository.sqlite --probe ... --scan ... --egress ... --html ... --pdf ...` | One page of verdicts (least privilege, only listed statements, audit chain, no literals stored, no egress) with the evidence and the audit log's last hash. PDF needs `pip install reportlab`. |
 
 ## Statistics without reading tables (M3 design issue)
 

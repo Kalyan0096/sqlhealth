@@ -111,6 +111,12 @@ def check_value(kind, v):
         return p
     if kind in ("ident", "ops"):
         return ["quote in identifier"] if ("'" in v or '"' in v) else []
+    if kind == "audit":
+        try:
+            strings = list(_json_strings(json.loads(v)))
+        except ValueError:
+            return ["not JSON"]
+        return ["quote in audit entry"] if any("'" in x or '"' in x for x in strings) else []
     if kind == "json":
         try:
             strings = list(_json_strings(json.loads(v)))

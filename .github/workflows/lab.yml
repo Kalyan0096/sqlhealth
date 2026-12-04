@@ -1,9 +1,10 @@
-name: Lab run (M3 lab + M4 collector + M5 rules)
+name: Lab run (M3 lab + M4 collector + M5 rules + M8/M9 trust)
 
 # Runs the full test lab on a GitHub-hosted runner: SQL Server 2022 + WideWorldImporters,
 # baseline workload, fault injection, checks, and the M4 read-only collector writing to a
-# SQLite repository, then the M5 rules engine and Gate 2 score. Results (including
-# repository.sqlite and findings.json) are committed to results/<run_id>/.
+# SQLite repository, then the M5 rules engine and Gate 2 score, the M8 privacy scan and the
+# M9 trust pack (egress self-test + strace, audit log, trust_pack.pdf). Results (including
+# repository.sqlite, findings.json, report.html and trust_pack.pdf) go to results/<run_id>/.
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +35,8 @@ jobs:
 
       - name: Dependencies + offline tests (collector, analyzer)
         run: |
-          pip install -r collector/requirements.txt pytest
+          sudo apt-get install -y -q strace > /dev/null
+          pip install -r collector/requirements.txt pytest reportlab
           python -m pytest collector/tests analyzer/tests -q
 
       - name: Run lab
@@ -64,6 +66,7 @@ jobs:
           mkdir -p results/${{ github.run_id }}
           cp lab/results/*.txt results/${{ github.run_id }}/ 2>/dev/null || true
           cp lab/results/*.json results/${{ github.run_id }}/ 2>/dev/null || true
+          cp lab/results/*.html lab/results/*.pdf results/${{ github.run_id }}/ 2>/dev/null || true
           cp lab/results/repository.sqlite results/${{ github.run_id }}/ 2>/dev/null || true
           git config user.name "lab-bot"
           git config user.email "lab-bot@users.noreply.github.com"

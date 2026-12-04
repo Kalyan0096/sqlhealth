@@ -17,17 +17,21 @@ import sys
 import time
 from pathlib import Path
 
-from . import manifest
+from . import audit, egress, manifest
 from .privacy import TRANSFORMS, redact_error
 from .repository import Repository, to_sqlite
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SINCE_OVERLAP = dt.timedelta(minutes=20)   # re-read the last few Query Store intervals
 EPOCH = "1900-01-01 00:00:00"
 
 
 class PrivilegeError(RuntimeError):
     pass
+
+
+def endpoint():
+    return os.environ.get("SHI_SERVER", "127.0.0.1"), int(os.environ.get("SHI_PORT", "1433"))
 
 
 def connect(database):
@@ -40,10 +44,15 @@ def connect(database):
         user=os.environ.get("SHI_USER", "shi_collector"), password=pw, database=database,
         appname="sql-health-intelligence-collector", login_timeout=15, timeout=120,
         tds_version="7.4", as_dict=True, autocommit=True)
-    cur = conn.cursor()
-    # Be a polite guest: never wait long on a lock, always lose a deadlock, cap text size sanely.
-    cur.execute("SET LOCK_TIMEOUT 5000; SET DEADLOCK_PRIORITY LOW; SET TEXTSIZE 2147483647;")
     return conn
+
+
+def open_cursor(conn, audited=False):
+    """A cursor with the session options set (manifest.SESSION_SETUP). Audited cursors record
+    every statement they send, by hash, for the audit log."""
+    cur = audit.AuditCursor(conn.cursor()) if audited else conn.cursor()
+    cur.execute(manifest.SESSION_SETUP)
+    return cur
 
 
 def databases():
@@ -69,15 +78,23 @@ def privilege_guard(cur, allow_privileged=False):
 
 
 def major_version(cur):
-    return int(run(cur, "SELECT CAST(SERVERPROPERTY('ProductMajorVersion') AS int) AS v")[0]["v"])
+    return int(run(cur, manifest.VERSION_QUERY)[0]["v"])
 
 
 def collect(repo, label, allow_privileged=False):
     dbs = databases()
     conn = connect(dbs[0])
-    cur = conn.cursor()
-    guard = privilege_guard(cur, allow_privileged)
+    cur = open_cursor(conn, audited=True)
+    host, port = endpoint()
+    try:
+        guard = privilege_guard(cur, allow_privileged)
+    except PrivilegeError:
+        flags = [k for k, v in run(cur, manifest.PRIVILEGE_GUARD)[0].items() if k != "login_name" and v == 1]
+        repo.audit("refused", {"server": f"{host}:{port}", "guard_flags": flags})
+        conn.close()
+        raise
     major = major_version(cur)
+    written = {}
     last = repo.last_snapshot_time()
     since = EPOCH if not last else (dt.datetime.fromisoformat(last) - SINCE_OVERLAP).isoformat(sep=" ", timespec="seconds")
     sid = repo.start_snapshot(label, VERSION)
@@ -102,6 +119,7 @@ def collect(repo, label, allow_privileged=False):
                 if q.transform:
                     rows = [TRANSFORMS[q.transform](r) for r in rows]
                 n = repo.write(q.name, rows, sid, database=db, key=q.key)
+                written[q.name] = written.get(q.name, 0) + n
                 repo.log_run(sid, q.name, db, "ok", n, int((time.monotonic() - t0) * 1000))
                 ok += 1
                 if q.name == "server_info" and rows:
@@ -113,11 +131,27 @@ def collect(repo, label, allow_privileged=False):
     conn.close()
     repo.finish_snapshot(sid, login_name=guard["login_name"], product_version=product,
                          databases=",".join(dbs), queries_ok=ok, queries_failed=failed)
+    repo.audit("snapshot", {
+        "snapshot_id": sid, "server": f"{host}:{port}", "login": guard["login_name"],
+        "databases": dbs, "guard_flags": [k for k, v in guard.items() if k != "login_name" and v == 1],
+        "statements": dict(cur.statements), "unlisted": cur.unlisted, "rows_written": written,
+        "queries_ok": ok, "queries_failed": failed,
+        "egress_blocked": [t for t, v in egress.attempts() if v == "blocked"]})
     return sid, ok, failed
+
+
+def start(repo, mode):
+    """Audit entry for a collector process: what code and which manifest are running."""
+    host, port = endpoint()
+    repo.audit("collector_start", {"mode": mode, "collector_version": VERSION,
+                                   "code_fingerprint": audit.code_fingerprint(),
+                                   "manifest_fingerprint": audit.manifest_fingerprint(),
+                                   "egress_guard": f"only {host}:{port}"})
 
 
 def cmd_once(a):
     repo = Repository(a.repo)
+    start(repo, "once")
     sid, ok, failed = collect(repo, a.label, a.allow_privileged)
     repo.close()
     print(f"snapshot {sid}: {ok} queries ok, {failed} failed")
@@ -126,6 +160,7 @@ def cmd_once(a):
 
 def cmd_loop(a):
     repo = Repository(a.repo)
+    start(repo, "loop")
     stop = Path(a.stop_file) if a.stop_file else None
     deadline = time.monotonic() + a.max_minutes * 60
     while time.monotonic() < deadline:
@@ -186,7 +221,7 @@ def cmd_probe(a):
     p = out.append
     dbs = databases()
     conn = connect(dbs[0])
-    cur = conn.cursor()
+    cur = open_cursor(conn)
     guard = run(cur, manifest.PRIVILEGE_GUARD)[0]
     p(f"Collector probe  version={VERSION}  utc={dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S}")
     p(f"login={guard['login_name']}  server={run(cur, 'SELECT CAST(SERVERPROPERTY(%s) AS nvarchar(64)) AS v', ('ProductVersion',))[0]['v']}")
@@ -283,6 +318,8 @@ def main(argv=None):
             s.add_argument("--stop-file")
     s = sub.add_parser("import-faults"); s.add_argument("--repo", required=True); s.add_argument("--file", required=True)
     a = ap.parse_args(argv)
+    if a.cmd != "import-faults":
+        egress.install_guard([endpoint()])   # Python-level sockets may reach SQL Server only
     return {"probe": cmd_probe, "once": cmd_once, "loop": cmd_loop,
             "import-faults": cmd_import_faults}[a.cmd](a)
 

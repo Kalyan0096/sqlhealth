@@ -19,6 +19,7 @@ Kinds (what the scanner checks):
   app      a client program family, or app:<hash> for anything unknown
   error    a sanitized error: "error N: wording" with quoted parts and numbers as '?'
   config   supplied by whoever runs the collector (label, its own login, database list)
+  audit    an audit log entry: JSON of names, counts, hashes and the server endpoint
 """
 
 N, T, I, E = "number", "time", "ident", "enum"
@@ -38,6 +39,7 @@ FIELDS: dict[str, dict[str, str]] = {
     "query_runs": {"snapshot_id": N, "query_name": E, "database_name": I, "status": E,
                    "row_count": N, "elapsed_ms": N, "error": "error"},
     "lab_fault_log": {"fault": E, "action": E, "at_utc": T},
+    "audit_log": {"seq": N, "at_utc": T, "event": E, "detail": "audit", "prev_hash": "hex", "hash": "hex"},
     # ---------------------------------------------------------------- server
     "server_info": {"snapshot_id": N, "product_version": "version", "major_version": N, "edition": E,
                     "engine_edition": N, "sqlserver_start_time": T, "cpu_count": N,
@@ -108,4 +110,31 @@ FIELDS: dict[str, dict[str, str]] = {
     "qs_wait_stats": {"snapshot_id": N, "database_name": I, "wait_stats_id": N, "plan_id": N,
                       "runtime_stats_interval_id": N, "wait_category": E, "execution_type": E,
                       "total_wait_ms": N, "avg_wait_ms": N, "max_wait_ms": N},
+}
+
+# One line per table for the field manifest (docs/field_manifest.md).
+TABLE_PURPOSE: dict[str, str] = {
+    "meta": "Repository format version.",
+    "snapshots": "One row per snapshot: when it ran, collector version, its own login, how many queries succeeded.",
+    "query_runs": "Outcome of each manifest query in each snapshot (rows, time, sanitized error).",
+    "lab_fault_log": "Lab only: ground truth of injected faults, used to score Gate 2. Empty on customer systems.",
+    "audit_log": "Hash-chained record of every collector run and snapshot: statements sent (by hash), rows written.",
+    "server_info": "SQL Server version, edition, start time, CPUs and memory.",
+    "wait_stats": "Cumulative server wait statistics; consecutive snapshots are diffed.",
+    "server_config": "sys.configurations values, to detect configuration changes.",
+    "blocking": "Blocked sessions and their blockers: ids, waits, lock resource, redacted current statement.",
+    "db_info": "Database options and Query Store state.",
+    "db_scoped_config": "Database scoped configuration values.",
+    "indexes": "Index list with key column names and cumulative usage counters.",
+    "partition_stats": "Row and page counts per index (metadata, not rows).",
+    "missing_indexes": "SQL Server's missing-index suggestions (column names and estimated impact).",
+    "stats_meta": "Statistics freshness from metadata: last update, modification counter, row counts.",
+    "stats_props_probe": "Expected to stay empty: proves the login cannot use sys.dm_db_stats_properties.",
+    "objects": "Object names, dates and a SHA-256 of each definition, to detect deploys and DDL.",
+    "index_frag": "Leaf-level fragmentation from dm_db_index_physical_stats in LIMITED mode.",
+    "qs_intervals": "Query Store runtime intervals.",
+    "qs_queries": "Query Store queries with literal-redacted text.",
+    "qs_plans": "Query Store plans as a shape summary; the plan XML itself is never stored.",
+    "qs_runtime_stats": "Per-plan, per-interval runtime statistics.",
+    "qs_wait_stats": "Per-plan, per-interval wait categories.",
 }

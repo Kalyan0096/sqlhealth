@@ -9,6 +9,7 @@ import datetime as dt
 import decimal
 import sqlite3
 import uuid
+from . import audit as _audit
 from .privacy import redact_error   # error text can quote values: sanitised at the one write point
 
 SCHEMA_VERSION = 1
@@ -50,6 +51,7 @@ class Repository:
     def __init__(self, path):
         self.db = sqlite3.connect(path)
         self.db.executescript(BASE)
+        self.db.execute(_audit.TABLE)
         self.db.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
         self._cols = {}
 
@@ -85,6 +87,11 @@ class Repository:
     def log_run(self, snapshot_id, query, database, status, rows, ms, error=None):
         self.db.execute("INSERT INTO query_runs VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (snapshot_id, query, database, status, rows, ms, redact_error(error)))
+
+    def audit(self, event, detail):
+        """Append to the hash-chained audit log (collector.audit)."""
+        _audit.append(self.db, utcnow(), event, detail)
+        self.db.commit()
 
     # -- data
     def _ensure_table(self, table, columns, key):
