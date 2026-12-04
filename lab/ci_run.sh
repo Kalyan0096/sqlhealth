@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full lab run (M3 lab + M4 collector), start to finish. Used by GitHub Actions; also works on a VM.
+# Full lab run (M3 lab + M4 collector + M5 rules), start to finish. Used by GitHub Actions; also works on a VM.
 #   BASELINE_MINUTES=20 FAULT_MINUTES=10 ./ci_run.sh
 set -uo pipefail
 BASELINE=${BASELINE_MINUTES:-20}
@@ -61,5 +61,9 @@ docker exec -i sqllab /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQ
 (cd .. && $PY -m collector.report "$REPO_DB") > results/07_collector_report.txt 2>&1
 cat results/07_collector_report.txt
 cp logs/collector.log results/08_collector_log.txt
+step "9. M5: rules engine findings + Gate 2 score"
+(cd .. && $PY -m analyzer "$REPO_DB" --json lab/results/findings.json) > results/09_findings.txt 2>&1
+(cd .. && $PY -m analyzer.score "$REPO_DB") > results/10_gate2_score.txt 2>&1 || echo "!! Gate 2 did not pass"
+cat results/10_gate2_score.txt
 ls -la "$REPO_DB"
 echo "done"

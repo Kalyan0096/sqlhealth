@@ -1,0 +1,166 @@
+SQL Health Intelligence: findings for results/47260574585/repository.sqlite
+Window 2026-12-04 03:38 to 2026-12-04 04:09 UTC, 32 snapshots. 11 new finding(s), 2 standing.
+
+===== What changed (new in this window)
+
+#1 [HIGH] Rule 1 Plan regression: Lab.usp_GetOrdersByCustomer 419x slower per call since 2026-12-04 03:55 (new
+    plan shape), about 3,979 s of extra elapsed time per hour
+    first seen 2026-12-04 03:55, last seen 2026-12-04 04:10
+    - Whole query, before vs after 2026-12-04 03:55: reads/exec 99 -> 16,171, ms/exec 0.2 -> 80.6, 12,380
+      executions after.
+    - Plan 820 (new shape: 1 scan / 0 seek, parallel; before: 0 scan / 2 seek). First ran in the 2026-12-04
+      03:55 interval: reads/exec 99 -> 29,652 (300x), ms/exec 0.2 -> 147.9, 6,733 execs; worse on reads,
+      duration, cpu.
+    > Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42093, @plan_id = 598;
+      remove the force once the cause is fixed.
+    > See the Parameter sniffing finding for the lasting fix.
+    related: #3, #10, #11, #8
+
+#2 [HIGH] Rule 1 Plan regression: Lab.usp_EventsByType 4.2x slower per call since 2026-12-04 03:55 (same plan
+    shape, cost exploded), about 1,436 s of extra elapsed time per hour
+    first seen 2026-12-04 03:55, last seen 2026-12-04 04:10
+    - Whole query, before vs after 2026-12-04 03:55: reads/exec 2,764 -> 55,857, ms/exec 14.7 -> 61.2, 7,714
+      executions after.
+    - Plan 822 (same shape as plan 606). First ran in the 2026-12-04 03:55 interval: reads/exec 2 -> 956,801
+      (478,400x), ms/exec 0.1 -> 757.1, 408 execs; worse on reads, duration, cpu.
+    - Same operators as the healthy plan but far more work per call: the estimates no longer match the data
+      (the stale-statistics signature).
+    - Plan 823 (new shape: 1 scan / 0 seek, parallel; before: 1 scan / 0 seek). First ran in the 2026-12-04
+      03:55 interval: reads/exec 2,764 -> 8,102 (2.9x), ms/exec 14.7 -> 29.2, 3,779 execs; worse on cpu.
+    - Cause: statistics on Lab.Events went stale at 2026-12-04 03:58.
+    > Update statistics on Lab.Events (see the Stale statistics finding).
+    related: #4, #10, #11, #8
+
+#3 [HIGH] Rule 2 Parameter sniffing: Lab.usp_GetOrdersByCustomer now runs a plan compiled for an atypical
+    @CustomerID value
+    first seen 2026-12-04 03:55, last seen 2026-12-04 04:10
+    - Plan 820 compiled at 2026-12-04 03:58:16 (1 scan / 0 seek, parallel) replaced plan 598 (0 scan / 2
+      seek).
+    - No index, statistics or configuration change on Lab.OrdersSkew around that time, so the data and schema
+      did not force the new plan.
+    - The index the old plan used is still there (IX_OrdersSkew_Customer, PK__OrdersSk__C3905BAF70EBD265).
+    - The same query ran 99 reads/call on the old plan and 29,652 on the new one, for the same workload.
+    - Symptom: the optimizer now asks for a covering index on Lab.OrdersSkew (Lab.OrdersSkew (CustomerID)
+      INCLUDE (Amount, Notes), estimated impact 99%), though an index on CustomerID exists.
+    > Now: EXEC sp_query_store_force_plan @query_id = 42093, @plan_id = 598;
+    > Lasting fix, pick one: OPTIMIZE FOR (@param UNKNOWN) or a typical value; OPTION (RECOMPILE) if the call
+      rate is low; or split the rare large values into their own procedure.
+    > Database compatibility is 150; level 160 (SQL Server 2022) enables Parameter Sensitive Plan
+      optimization, which keeps several plans per query.
+    related: #1
+
+#4 [HIGH] Rule 3 Stale statistics: Lab.Events: 300,000 changes since last update (2 stats objects); automatic
+    updates are off
+    first seen 2026-12-04 03:58, last seen 2026-12-04 04:09
+    - IX_Events_Type: last updated 2026-12-04 03:38, modification_counter 0 -> 300,000 (threshold 22,361 for
+      500,000 rows), NORECOMPUTE
+    - PK__Events__7944C870644CEF7A: last updated 2026-12-04 03:38, modification_counter 0 -> 300,000
+      (threshold 22,361 for 500,000 rows), NORECOMPUTE
+    - Table rows 200,000 -> 500,000 in the window.
+    - Crossed the auto-update threshold at 2026-12-04 03:58.
+    - Impact: Lab.usp_EventsByType regressed from 2026-12-04 03:55 (4.2x slower per call).
+    > UPDATE STATISTICS Lab.Events WITH FULLSCAN;  -- or a large SAMPLE on big tables
+    > Running UPDATE STATISTICS without NORECOMPUTE also clears the flag, so automatic updates resume
+      (PK__Events__7944C870644CEF7A, IX_Events_Type).
+    related: #2
+
+#5 [HIGH] Rule 4 Missing index: Sales.Orders (CustomerID) INCLUDE (OrderDate), estimated impact 99%; index
+    FK_Sales_Orders_CustomerID on CustomerID was dropped at 2026-12-04 03:58
+    first seen 2026-12-04 03:58, last seen 2026-12-04 04:09
+    - sys.dm_db_missing_index_* first seen 2026-12-04 03:58: 4,329 seeks/scans would have used it (23,800/hour
+      in the window), avg cost 0.63.
+    - Schema change: FK_Sales_Orders_CustomerID (CustomerID) on Sales.Orders disappeared between snapshots,
+      first missing at 2026-12-04 03:58.
+    > CREATE INDEX FK_Sales_Orders_CustomerID ON Sales.Orders (CustomerID) INCLUDE (OrderDate);  -- recreates
+      the dropped index, with the suggested INCLUDE
+    > Test on a copy first; check write overhead on busy tables.
+    related: #9
+
+#6 [HIGH] Rule 6 Blocking: Session 94 blocked 4 sessions for up to 129 s (LCK_M_IS) while holding an open
+    transaction (no longer active)
+    first seen 2026-12-04 03:58, last seen 2026-12-04 04:00
+    - Seen in 3 snapshots from 2026-12-04 03:58 to 2026-12-04 04:00; the longest wait means it started about
+      2026-12-04 03:58.
+    - Head blocker 94: status running, 1 open transaction(s), command WAITFOR, wait WAITFOR, program 'SQLCMD',
+      current statement: WAITFOR DELAY '?';
+    - Blocked work: Lab.usp_GetOrdersByCustomer; resource OBJECT: 5:1835153583:0.
+    - Query Store Lock waits in those intervals: Lab.usp_GetOrdersByCustomer 720 s
+    > The head session waited (WAITFOR) inside an open transaction. Find the caller ('SQLCMD') and make it
+      commit or roll back before waiting on anything (user input, sleeps, remote calls).
+    > Keep transactions short and avoid table-level lock hints (TABLOCKX) on hot tables.
+    > Readers are waiting on writers and READ_COMMITTED_SNAPSHOT is off; turning it on stops reads from
+      blocking behind writes (test tempdb load first).
+    related: #7
+
+#7 [HIGH] Rule 9 Wait-stat shift: Lock waits rose to 719 s per minute (baseline p95 0.0 s/min), mostly
+    LCK_M_IS, LCK_M_S, LCK_M_X (no longer active)
+    first seen 2026-12-04 03:58, last seen 2026-12-04 04:01
+    - Server wait counters diffed between snapshots: 2 interval(s) above 5x baseline from 2026-12-04 03:58 to
+      2026-12-04 04:01; total 727 s of extra waiting.
+    - Matches blocking by session 94 (2026-12-04 03:58): lock waits are counted when each blocked request
+      finally gets its lock.
+    > See the linked Blocking finding.
+    related: #6
+
+#8 [HIGH] Rule 9 Wait-stat shift: Parallelism waits rose to 76 s per minute (baseline p95 0.0 s/min), mostly
+    CXSYNC_PORT, CXCONSUMER (no longer active)
+    first seen 2026-12-04 04:01, last seen 2026-12-04 04:08
+    - Server wait counters diffed between snapshots: 8 interval(s) above 5x baseline from 2026-12-04 04:01 to
+      2026-12-04 04:08; total 504 s of extra waiting.
+    - Starts with plan regressions that added scans or parallel plans: Lab.usp_EventsByType,
+      Lab.usp_GetOrdersByCustomer, Lab.usp_SalesOrdersByCustomer
+    > Fix the linked plan regressions first; this shift should follow.
+    related: #1, #9, #2
+
+#9 [MEDIUM] Rule 1 Plan regression: Lab.usp_SalesOrdersByCustomer 25.7x slower per call since 2026-12-04 03:55
+    (new plan shape), about 171 s of extra elapsed time per hour
+    first seen 2026-12-04 03:55, last seen 2026-12-04 04:10
+    - Whole query, before vs after 2026-12-04 03:55: reads/exec 223 -> 482, ms/exec 0.2 -> 5.7, 7,833
+      executions after.
+    - Plan 819 (new shape: 1 scan / 0 seek; before: 0 scan / 2 seek). First ran in the 2026-12-04 03:55
+      interval: reads/exec 223 -> 692 (3.1x), ms/exec 0.2 -> 10.1, 4,329 execs; worse on duration, cpu.
+    - Cause: index FK_Sales_Orders_CustomerID (CustomerID) on Sales.Orders disappeared at 2026-12-04 03:58.
+    > Recreate the dropped index (see the Missing index finding on Sales.Orders).
+    > Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42094, @plan_id = 599;
+      remove the force once the cause is fixed.
+    related: #5, #10, #11, #8
+
+#10 [MEDIUM] Rule 9 Wait-stat shift: Latch waits rose to 30 s per minute (baseline p95 0.0 s/min), mostly
+    LATCH_EX, LATCH_SH (no longer active)
+    first seen 2026-12-04 04:01, last seen 2026-12-04 04:08
+    - Server wait counters diffed between snapshots: 8 interval(s) above 5x baseline from 2026-12-04 04:01 to
+      2026-12-04 04:08; total 202 s of extra waiting.
+    - Starts with plan regressions that added scans or parallel plans: Lab.usp_EventsByType,
+      Lab.usp_GetOrdersByCustomer, Lab.usp_SalesOrdersByCustomer
+    > Fix the linked plan regressions first; this shift should follow.
+    related: #1, #9, #2
+
+#11 [MEDIUM] Rule 9 Wait-stat shift: CPU waits rose to 57 s per minute (baseline p95 1.6 s/min), mostly
+    SOS_SCHEDULER_YIELD (no longer active)
+    first seen 2026-12-04 04:01, last seen 2026-12-04 04:08
+    - Server wait counters diffed between snapshots: 8 interval(s) above 5x baseline from 2026-12-04 04:01 to
+      2026-12-04 04:08; total 375 s of extra waiting.
+    - Starts with plan regressions that added scans or parallel plans: Lab.usp_EventsByType,
+      Lab.usp_GetOrdersByCustomer, Lab.usp_SalesOrdersByCustomer
+    > Fix the linked plan regressions first; this shift should follow.
+    related: #1, #9, #2
+
+===== Standing issues (already present at the start of the window)
+
+#12 [LOW] Rule 3 Stale statistics: Purchasing.PurchaseOrderLines: 7,607 changes since last update (1 stats
+    object)
+    first seen 2026-12-04 03:38, last seen 2026-12-04 04:09
+    - PK_Purchasing_PurchaseOrderLines: last updated 2016-06-02 10:10, modification_counter 7,607 -> 7,607
+      (threshold 2,173 for 8,367 rows)
+    > UPDATE STATISTICS Purchasing.PurchaseOrderLines WITH FULLSCAN;  -- or a large SAMPLE on big tables
+
+#13 [LOW] Rule 4 Missing index: Covering index suggestion: Lab.Events (EventType) INCLUDE (Payload), estimated
+    impact 99%
+    first seen 2026-12-04 03:38, last seen 2026-12-04 04:09
+    - sys.dm_db_missing_index_* first seen 2026-12-04 03:38: 23,452 seeks/scans would have used it
+      (45,290/hour in the window), avg cost 3.16.
+    - An index already leads on EventType: IX_Events_Type. The optimizer wants the extra columns included, or
+      chose not to use it.
+    > Check whether widening IX_Events_Type with INCLUDE (Payload) is worth the write cost; first look for a
+      plan-choice problem (rule 2).
+

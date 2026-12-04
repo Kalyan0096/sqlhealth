@@ -1,0 +1,31 @@
+Gate 2 score: results/47260574585/repository.sqlite
+Window 2026-12-04 03:38 to 2026-12-04 04:09, 11 new findings, 2 standing (standing ones are not scored).
+
+  fault                injected          rule                     result   finding
+  f1_missing_index     2026-12-04 03:58  4 Missing index          HIT      #5 Sales.Orders (CustomerID) INCLUDE (OrderDate), estimated impact 99%; i
+  f1_missing_index     2026-12-04 03:58  1 Plan regression        HIT      #9 Lab.usp_SalesOrdersByCustomer 25.7x slower per call since 2026-12-04 0
+  f2_param_sniffing    2026-12-04 03:58  2 Parameter sniffing     HIT      #3 Lab.usp_GetOrdersByCustomer now runs a plan compiled for an atypical @
+  f2_param_sniffing    2026-12-04 03:58  1 Plan regression        HIT      #1 Lab.usp_GetOrdersByCustomer 419x slower per call since 2026-12-04 03:5
+  f3_stale_stats       2026-12-04 03:58  3 Stale statistics       HIT      #4 Lab.Events: 300,000 changes since last update (2 stats objects); autom
+  f4_blocking          2026-12-04 03:58  6 Blocking               HIT      #6 Session 94 blocked 4 sessions for up to 129 s (LCK_M_IS) while holding
+  f4_blocking          2026-12-04 03:58  9 Wait-stat shift        HIT      #7 Lock waits rose to 719 s per minute (baseline p95 0.0 s/min), mostly L
+
+  explained  #2 rule 1 Lab.usp_EventsByType 4.2x slower per call since 2026-12-04 03:55 (same  (linked to #4)
+  explained  #8 rule 9 Parallelism waits rose to 76 s per minute (baseline p95 0.0 s/min), mo  (linked to #1, #9)
+  explained  #10 rule 9 Latch waits rose to 30 s per minute (baseline p95 0.0 s/min), mostly L  (linked to #1, #9)
+  explained  #11 rule 9 CPU waits rose to 57 s per minute (baseline p95 1.6 s/min), mostly SOS  (linked to #1, #9)
+
+  Time to detect (data cut off minute by minute after injection):
+    f3_stale_stats       rule 3: 0 min
+    f4_blocking          rule 6: 0 min
+    f4_blocking          rule 9: 0 min
+    f1_missing_index     rule 4: 1 min
+    f2_param_sniffing    rule 2: 6 min
+    f2_param_sniffing    rule 1: 6 min
+    f1_missing_index     rule 1: 7 min
+
+  Baseline only (cut off at 2026-12-04 03:58:15, 20 snapshots): 0 new findings
+
+  Recall 7/7, false positives 0, baseline new findings 0: PASS
+
+GATE 2: PASS

@@ -1,8 +1,9 @@
-name: Lab run (M3 lab + M4 collector)
+name: Lab run (M3 lab + M4 collector + M5 rules)
 
 # Runs the full test lab on a GitHub-hosted runner: SQL Server 2022 + WideWorldImporters,
 # baseline workload, fault injection, checks, and the M4 read-only collector writing to a
-# SQLite repository. Results (including repository.sqlite) are committed to results/<run_id>/.
+# SQLite repository, then the M5 rules engine and Gate 2 score. Results (including
+# repository.sqlite and findings.json) are committed to results/<run_id>/.
 on:
   workflow_dispatch:
     inputs:
@@ -31,10 +32,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Collector dependencies + offline tests
+      - name: Dependencies + offline tests (collector, analyzer)
         run: |
           pip install -r collector/requirements.txt pytest
-          python -m pytest collector/tests -q
+          python -m pytest collector/tests analyzer/tests -q
 
       - name: Run lab
         working-directory: lab
@@ -62,6 +63,7 @@ jobs:
         run: |
           mkdir -p results/${{ github.run_id }}
           cp lab/results/*.txt results/${{ github.run_id }}/ 2>/dev/null || true
+          cp lab/results/*.json results/${{ github.run_id }}/ 2>/dev/null || true
           cp lab/results/repository.sqlite results/${{ github.run_id }}/ 2>/dev/null || true
           git config user.name "lab-bot"
           git config user.email "lab-bot@users.noreply.github.com"
