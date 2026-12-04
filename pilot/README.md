@@ -21,6 +21,8 @@ shown in the trust pack at the end.
 ## Requirements
 
 - SQL Server 2016 or later (Query Store), on Windows or Linux. Developer, Standard or Enterprise.
+  Tested on Windows with 2016 SP3, 2019 and 2022, and on Linux with 2022. On 2016, Query Store does
+  not record tempdb use or waits per query, so the tempdb-spill check is not available there.
 - **Query Store ON** in each database you want covered (step 1 shows this).
 - **SQL Server and Windows authentication mode** (mixed mode). The collector logs in with its own
   SQL login, so a server that accepts Windows logins only rejects it (error 18456). Changing the mode
