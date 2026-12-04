@@ -48,7 +48,7 @@ for i in $(seq 1 30); do pgrep -f "usp_RunWorkload|f4_blocking" >/dev/null || br
 step "7. Check after faults"
 ./run_sql.sh sql/m3_check.sql > results/04_check_after_faults.txt 2>&1
 cat results/04_check_after_faults.txt
-tail -n 3 logs/workload_*.log logs/f4_blocking.log > results/05_session_logs.txt 2>&1
+tail -n 3 logs/workload_*.log logs/f4_blocking*.log > results/05_session_logs.txt 2>&1
 
 step "8. M4: final snapshot, ground truth, collector report"
 sleep 60                       # let one more snapshot pick up the last Query Store flush

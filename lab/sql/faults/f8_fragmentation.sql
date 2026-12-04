@@ -1,5 +1,5 @@
 -- FAULT 8: fragmentation. Expected rules: Index hygiene (8, fragmentation).
--- 100k random GUIDs into a clustered index built on sequential GUIDs: page splits everywhere.
+-- 100k random GUIDs into a full (FILLFACTOR 100) random-GUID clustered index: every page splits.
 USE WideWorldImporters;
 INSERT Lab.GuidTable (Id, Filler) SELECT TOP (100000) NEWID(), 'synthetic'
 FROM sys.all_objects a CROSS JOIN sys.all_objects b;

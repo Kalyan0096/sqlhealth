@@ -22,7 +22,8 @@ EXPECTED = {
     "f1_missing_index": [(4, {"Sales.Orders"}), (1, {"Lab.usp_SalesOrdersByCustomer"})],
     "f2_param_sniffing": [(2, {"Lab.usp_GetOrdersByCustomer"}), (1, {"Lab.usp_GetOrdersByCustomer"})],
     "f3_stale_stats": [(3, {"Lab.Events"})],
-    "f4_blocking": [(6, {"Lab.usp_GetOrdersByCustomer", "Lab.usp_TouchOrder", "Lab.OrdersSkew"}),
+    "f4_blocking": [(6, {"Lab.usp_TouchStock", "Lab.Stock",  # Phase 2 fix; older runs blocked OrdersSkew
+                          "Lab.usp_GetOrdersByCustomer", "Lab.usp_TouchOrder", "Lab.OrdersSkew"}),
                     (9, {"wait:Lock"})],
     "f5_implicit_conversion": [(5, {"Lab.Accounts.AccountCode"})],
     "f6_spill": [(7, {"Lab.usp_TopNotes"})],

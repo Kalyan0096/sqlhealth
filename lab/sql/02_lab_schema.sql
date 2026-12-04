@@ -4,7 +4,7 @@ USE WideWorldImporters;
 GO
 IF SCHEMA_ID('Lab') IS NULL EXEC('CREATE SCHEMA Lab');
 GO
-DROP TABLE IF EXISTS Lab.OrdersSkew, Lab.Events, Lab.Accounts, Lab.Notes, Lab.GuidTable, Lab.Switches;
+DROP TABLE IF EXISTS Lab.OrdersSkew, Lab.Events, Lab.Accounts, Lab.Notes, Lab.GuidTable, Lab.Switches, Lab.Stock;
 GO
 -- Skewed table for parameter sniffing: CustomerID 1 has ~40% of rows, everyone else ~30.
 CREATE TABLE Lab.OrdersSkew (
@@ -61,14 +61,25 @@ INSERT Lab.Notes WITH (TABLOCK) (CreatedAt, Body)
 SELECT DATEADD(MINUTE, -CAST(rn AS int) / 2, SYSUTCDATETIME()), CAST(CHECKSUM(NEWID()) AS varchar(20)) FROM n;
 CREATE INDEX IX_Notes_CreatedAt ON Lab.Notes (CreatedAt);
 GO
--- GuidTable: sequential keys, rebuilt, so it starts unfragmented (f8 adds random GUIDs).
+-- GuidTable: random GUID keys, rebuilt full, so it starts unfragmented with every page full.
+-- f8 adds more random GUIDs: they land between existing keys on every page, so pages split.
+-- (With sequential keys the new random ones sort into a separate range and fill fresh pages.)
 CREATE TABLE Lab.GuidTable (
-    Id     uniqueidentifier NOT NULL CONSTRAINT DF_GuidTable_Id DEFAULT NEWSEQUENTIALID(),
+    Id     uniqueidentifier NOT NULL CONSTRAINT DF_GuidTable_Id DEFAULT NEWID(),
     Filler char(100) NOT NULL,
     CONSTRAINT PK_GuidTable PRIMARY KEY CLUSTERED (Id));
 INSERT Lab.GuidTable (Filler) SELECT TOP (100000) 'synthetic' FROM sys.all_objects a CROSS JOIN sys.all_objects b;
-ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD;
+ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD WITH (FILLFACTOR = 100);
 GO
+-- Stock: the f4 blocking target. Only f4's own sessions touch it, so blocking it never
+-- stalls the main workload (which would hide the other faults).
+CREATE TABLE Lab.Stock (StockID int PRIMARY KEY, Qty int NOT NULL);
+INSERT Lab.Stock (StockID, Qty) SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)), 100
+FROM sys.all_objects;
+GO
+CREATE OR ALTER PROCEDURE Lab.usp_TouchStock @StockID int AS
+SET NOCOUNT ON;
+UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID;
 -- Switches let a fault change what the workload sends, the way an app release would.
 CREATE TABLE Lab.Switches (name varchar(40) PRIMARY KEY, value int NOT NULL);
 INSERT Lab.Switches VALUES ('f5_implicit_conversion', 0), ('f6_spill', 0);
@@ -77,15 +88,16 @@ CREATE OR ALTER PROCEDURE Lab.usp_TouchAccount @AccountID int AS
 SET NOCOUNT ON;
 UPDATE Lab.Accounts SET Balance = Balance + 1 WHERE AccountID = @AccountID;
 GO
--- TOP (@k) from a local variable: the optimizer guesses 100 rows and sizes the sort's
--- memory for that. Fine for 20, spills to tempdb for 100,000 (f6).
+-- TOP (@k), compiled for k = 20 and serial: a Top-N sort that fits in a tiny grant, so the
+-- baseline never touches tempdb. When the app asks for 100,000 rows (f6) the same plan's sort
+-- must hold 100,000 rows in that grant and spills.
 CREATE OR ALTER PROCEDURE Lab.usp_TopNotes @N int AS
 SET NOCOUNT ON;
 DECLARE @k int = @N;
 SELECT COUNT(*) AS N, MAX(t.Body) AS B
 FROM (SELECT TOP (@k) NoteID, Body FROM Lab.Notes ORDER BY Body DESC) AS t
 -- Lab only: stop memory grant feedback from resizing the grant, so the spill stays visible.
-OPTION (USE HINT ('DISABLE_ROW_MODE_MEMORY_GRANT_FEEDBACK'));
+OPTION (OPTIMIZE FOR (@k = 20), MAXDOP 1, USE HINT ('DISABLE_ROW_MODE_MEMORY_GRANT_FEEDBACK'));
 GO
 CREATE OR ALTER PROCEDURE Lab.usp_RecentNotes @Days int AS
 SET NOCOUNT ON;
@@ -155,4 +167,5 @@ SELECT 'OrdersSkew' AS t, COUNT(*) AS rows_ FROM Lab.OrdersSkew
 UNION ALL SELECT 'Events', COUNT(*) FROM Lab.Events
 UNION ALL SELECT 'Accounts', COUNT(*) FROM Lab.Accounts
 UNION ALL SELECT 'Notes', COUNT(*) FROM Lab.Notes
-UNION ALL SELECT 'GuidTable', COUNT(*) FROM Lab.GuidTable;
+UNION ALL SELECT 'GuidTable', COUNT(*) FROM Lab.GuidTable
+UNION ALL SELECT 'Stock', COUNT(*) FROM Lab.Stock;

@@ -16,7 +16,7 @@ IF INDEXPROPERTY(OBJECT_ID('Lab.Accounts'), 'IX_Accounts_Code_Dup', 'IndexID') I
 IF INDEXPROPERTY(OBJECT_ID('Lab.Accounts'), 'IX_Accounts_Balance', 'IndexID') IS NOT NULL
     DROP INDEX IX_Accounts_Balance ON Lab.Accounts;
 -- f8
-ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD;
+ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD WITH (FILLFACTOR = 100);
 -- f9
 EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE;
 GO
