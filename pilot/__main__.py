@@ -139,6 +139,9 @@ def cmd_collect(a):
               "--max-minutes", str(minutes), "--stop-file", str(STOP), "--max-mb", str(a.max_mb)],
              env=collector_env(cfg), log=LOG)
     say("collector stopped. Check: python -m pilot status")
+    if rc == 4:
+        say("The collector stopped because SQL Server rejected the login (see above). Fix it, then run "
+            "`python -m pilot check` before collecting again.")
     return 0 if rc in (0, 3) else rc
 
 
@@ -216,6 +219,8 @@ def cmd_report(a):
     say(f"Analysing {REPO} ({repo_mb():,.1f} MB)" + (f", last {a.hours:g} h" if a.hours else "")
         + (f", since {a.since}" if a.since else ""))
     repo, findings = analyze_path(str(REPO), None, a.since, a.hours)
+    if not repo.snap_ids:
+        sys.exit("No finished snapshot in that window yet. Check the collector: python -m pilot status")
     from analyzer.explain import explain_all, load_model
     ex = explain_all(findings, load_model(a.model))
     (out / "findings.txt").write_text(to_text(repo, findings, ex) + "\n", encoding="utf-8")

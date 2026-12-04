@@ -163,3 +163,15 @@ def test_meta_queries_exist_and_are_flagged():
     assert manifest.META_QUERIES <= names
     assert {q.name for q in manifest.QUERIES if q.meta} == manifest.META_QUERIES
     assert not any(q.meta and q.every_minutes for q in manifest.QUERIES)
+
+
+class _DriverError(Exception):
+    pass
+
+
+@pytest.mark.parametrize("code,final,words", [(18456, True, "rejected the login"), (4060, True, "cannot open the database"),
+                                               (20009, False, "Will retry")])
+def test_connection_errors_are_plain_and_rejected_logins_are_final(code, final, words):
+    e = snapshot.connect_error(_DriverError(code, b"Login failed for user 'shi_collector'. (10.1.2.3)"))
+    assert e.final is final and words in str(e)
+    assert "shi_collector" not in str(e) and "10.1.2.3" not in str(e)     # it is logged: no names or addresses

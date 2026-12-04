@@ -34,17 +34,43 @@ def endpoint():
     return os.environ.get("SHI_SERVER", "127.0.0.1"), int(os.environ.get("SHI_PORT", "1433"))
 
 
+class ConnectError(Exception):
+    """Could not open a session. `final` = retrying cannot help (rejected login, missing database):
+    the loop stops instead of failing a login every minute, which would fill the server's security
+    log and could lock the login out."""
+
+    def __init__(self, msg, final=False):
+        super().__init__(msg)
+        self.final = final
+
+
 def connect(database):
     import pymssql
     pw = os.environ.get("SHI_PASSWORD")
     if not pw:
         sys.exit("SHI_PASSWORD is not set")
-    conn = pymssql.connect(
-        server=os.environ.get("SHI_SERVER", "127.0.0.1"), port=os.environ.get("SHI_PORT", "1433"),
-        user=os.environ.get("SHI_USER", "shi_collector"), password=pw, database=database,
-        appname="sql-health-intelligence-collector", login_timeout=15, timeout=120,
-        tds_version="7.4", as_dict=True, autocommit=True)
-    return conn
+    try:
+        return pymssql.connect(
+            server=os.environ.get("SHI_SERVER", "127.0.0.1"), port=os.environ.get("SHI_PORT", "1433"),
+            user=os.environ.get("SHI_USER", "shi_collector"), password=pw, database=database,
+            appname="sql-health-intelligence-collector", login_timeout=15, timeout=120,
+            tds_version="7.4", as_dict=True, autocommit=True)
+    except pymssql.Error as e:
+        raise connect_error(e) from None
+
+
+def connect_error(e):
+    """Turn a driver error into one plain sentence (no server, login or database names: it is logged)."""
+    code = e.args[0] if e.args and isinstance(e.args[0], int) else None
+    if code == 18456:
+        return ConnectError("SQL Server rejected the login (error 18456): wrong password, the login does not "
+                            "exist, or the server accepts Windows logins only (it needs mixed-mode "
+                            "authentication). Not retrying.", final=True)
+    if code == 4060:
+        return ConnectError("The login works but cannot open the database (error 4060): check the name in "
+                            "SHI_DATABASES and that the collector user was created in it. Not retrying.", final=True)
+    return ConnectError(f"Could not connect to SQL Server ({redact_error(e)}). Check SHI_SERVER and SHI_PORT, "
+                        "that TCP/IP is enabled on the instance, and the firewall. Will retry.")
 
 
 def open_cursor(conn, audited=False):
@@ -177,6 +203,11 @@ def cmd_loop(a):
                   f"repository {repo_mb(a.repo):,.1f} MB", flush=True)
         except PrivilegeError:
             raise
+        except ConnectError as e:
+            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot failed: {e}", flush=True)
+            if e.final:
+                repo.close()
+                return 4
         except Exception as e:
             print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot failed: {redact_error(e)}", flush=True)
         if a.max_mb and repo_mb(a.repo) >= a.max_mb:
@@ -231,7 +262,14 @@ def cmd_probe(a):
     out, bad = [], 0
     p = out.append
     dbs = databases()
-    conn = connect(dbs[0])
+    try:
+        conn = connect(dbs[0])
+    except ConnectError as e:
+        text = f"Collector probe  version={VERSION}\n\n{e}\n\nRESULT: FAIL (could not connect)"
+        print(text)
+        if a.report:
+            Path(a.report).write_text(text + "\n", encoding="utf-8")
+        return 1
     cur = open_cursor(conn)
     guard = run(cur, manifest.PRIVILEGE_GUARD)[0]
     p(f"Collector probe  version={VERSION}  utc={dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S}")

@@ -6,7 +6,10 @@ SELECT CAST(SERVERPROPERTY('ProductVersion') AS varchar(20)) AS product_version,
        CAST(SERVERPROPERTY('ProductMajorVersion') AS int) AS major_version,
        CAST(SERVERPROPERTY('Edition') AS varchar(60)) AS edition,
        CASE WHEN CAST(SERVERPROPERTY('ProductMajorVersion') AS int) >= 13 THEN 'OK'
-            ELSE 'NOT SUPPORTED: needs SQL Server 2016 or later (Query Store)' END AS supported;
+            ELSE 'NOT SUPPORTED: needs SQL Server 2016 or later (Query Store)' END AS supported,
+       CASE WHEN CAST(SERVERPROPERTY('IsIntegratedSecurityOnly') AS int) = 0 THEN 'OK (mixed mode)'
+            ELSE 'Windows-only: the collector''s SQL login needs mixed-mode authentication (restart required)'
+       END AS authentication;
 
 IF CAST(SERVERPROPERTY('ProductMajorVersion') AS int) >= 13
 BEGIN

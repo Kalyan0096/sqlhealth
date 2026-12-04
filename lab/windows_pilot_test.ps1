@@ -17,7 +17,9 @@ Write-Host "sqlcmd: $((Get-Command sqlcmd).Source)"
 $auth = @("-E")
 sqlcmd -S localhost -E -C -b -Q "SET NOCOUNT ON; SELECT IS_SRVROLEMEMBER('sysadmin') AS sysadmin, @@VERSION AS version" -W
 if ($LASTEXITCODE) { Write-Host "Windows auth failed; using sa"; $auth = @("-U", "sa", "-P", "dbatools.I0") }
-function Sql { param([Parameter(ValueFromRemainingArguments)]$rest) sqlcmd -S localhost @auth -C -b @rest }
+# sqlcmd arguments for every call below. (A PowerShell function wrapping sqlcmd reads "-i" as its own
+# -InformationAction, so sqlcmd is called directly with these splatted.)
+$S = @("-S", "localhost") + $auth + @("-C", "-b")
 
 Step "TCP/IP on port 1433 (Developer and Express editions ship with it off; pymssql needs TCP)"
 if (-not (Test-NetConnection 127.0.0.1 -Port 1433 -InformationLevel Quiet -WarningAction SilentlyContinue)) {
@@ -33,7 +35,7 @@ if (-not (Test-NetConnection 127.0.0.1 -Port 1433 -InformationLevel Quiet -Warni
 if (-not (Test-NetConnection 127.0.0.1 -Port 1433 -InformationLevel Quiet -WarningAction SilentlyContinue)) { $fail += "tcp 1433" }
 
 Step "Test database (Query Store on) and workload"
-Sql -i lab\windows\pilotdb.sql
+sqlcmd @S -i lab\windows\pilotdb.sql
 if ($LASTEXITCODE) { $fail += "test database" }
 $workload = Start-Job -ScriptBlock {
     param($auth, $mins)
@@ -44,13 +46,13 @@ $workload = Start-Job -ScriptBlock {
 } -ArgumentList (,$auth), ($CollectMinutes + 2)
 
 Step "README step 1: precheck.sql"
-Sql -i pilot\sql\precheck.sql -W
+sqlcmd @S -i pilot\sql\precheck.sql -W
 if ($LASTEXITCODE) { $fail += "precheck.sql" }
 
 Step "README step 2: create the login (PowerShell loop as in the guide)"
 $pw = "Pilot" + [guid]::NewGuid().ToString("N").Substring(0, 16) + "!a"
 foreach ($db in 'PilotDb') {
-    Sql -v CollectorPassword="$pw" CollectorDb="$db" -i collector\sql\00_collector_login.sql -W
+    sqlcmd @S -v CollectorPassword="$pw" CollectorDb="$db" -i collector\sql\00_collector_login.sql -W
     if ($LASTEXITCODE) { $fail += "00_collector_login.sql ($db)" }
 }
 
@@ -67,7 +69,7 @@ Step "README step 5: collect in the background, change the schema at minute 3, s
 $collector = Start-Process python -ArgumentList "-m", "pilot", "collect" -NoNewWindow -PassThru `
     -RedirectStandardOutput pilot_data\collect_out.txt -RedirectStandardError pilot_data\collect_err.txt
 Start-Sleep 180
-Sql -i lab\windows\change.sql
+sqlcmd @S -i lab\windows\change.sql
 Write-Host "dropped IX_Orders_Customer, created IX_Orders_Amount + IX_Orders_Amount_Dup"
 Start-Sleep (($CollectMinutes - 3) * 60)
 python -m pilot stop
@@ -99,7 +101,7 @@ if ($rep) {
 Stop-Job $workload -ErrorAction SilentlyContinue
 
 Step "README step 7: remove the login"
-$rm = Sql -i pilot\sql\remove_login.sql -W
+$rm = sqlcmd @S -i pilot\sql\remove_login.sql -W
 $rm
 if (($rm -join "`n") -notmatch "REMOVED") { $fail += "remove_login.sql" }
 python -m pilot check *> $null
