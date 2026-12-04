@@ -21,7 +21,7 @@ from . import manifest
 from .privacy import TRANSFORMS
 from .repository import Repository, to_sqlite
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 SINCE_OVERLAP = dt.timedelta(minutes=20)   # re-read the last few Query Store intervals
 EPOCH = "1900-01-01 00:00:00"
 
@@ -83,9 +83,15 @@ def collect(repo, label, allow_privileged=False):
     sid = repo.start_snapshot(label, VERSION)
     ok = failed = 0
     product = None
+    now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     for q in manifest.QUERIES:
         if major < q.min_major:
             continue
+        if q.every_minutes:
+            every = float(os.environ.get("SHI_SLOW_EVERY_MIN", q.every_minutes))
+            last = repo.last_ok_run(q.name)
+            if last and (now - last).total_seconds() < every * 60 - 30:
+                continue
         targets = [None] if q.scope == "server" else dbs
         for db in targets:
             t0 = time.monotonic()

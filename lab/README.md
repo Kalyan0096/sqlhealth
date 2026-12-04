@@ -1,11 +1,11 @@
 # M3: Test lab
 
 ## Free option: GitHub Actions (no VM needed)
-Push this repo to GitHub, then go to **Actions → Lab run (M3 lab + M4 collector) → Run workflow**. The run takes about 35 minutes. It starts SQL Server, creates the read-only `shi_collector` login, builds the baseline while the collector snapshots every 60 s, injects the faults and runs the checks. Results, including the collector's `repository.sqlite`, are committed to `results/<run_id>/` and shown on the run's summary page. `ci_run.sh` is the script it runs. See `collector/README.md` for the M4 "done when" list.
+Push this repo to GitHub, then go to **Actions → Lab run (M3 lab + M4 collector + M5 rules) → Run workflow**. The run takes about 35 minutes. It starts SQL Server, creates the read-only `shi_collector` login, builds the baseline while the collector snapshots every 60 s, injects the faults and runs the checks. Results, including the collector's `repository.sqlite`, are committed to `results/<run_id>/` and shown on the run's summary page. `ci_run.sh` is the script it runs. See `collector/README.md` for the M4 "done when" list.
 
 The VM steps below are only needed if you want a lab that stays up between runs.
 
-SQL Server 2022 Developer in Docker on a cloud Linux VM. WideWorldImporters plus synthetic `Lab.*` tables, a workload generator and 4 fault scripts (10 by Gate 2).
+SQL Server 2022 Developer in Docker on a cloud Linux VM. WideWorldImporters plus synthetic `Lab.*` tables, a workload generator and 10 fault scripts.
 
 ## 1. Create the VM
 - Any cloud provider. **x86_64**, Ubuntu 22.04 or 24.04, **2 vCPU / 8 GB RAM / 40 GB disk**. Mumbai or Hyderabad region for low latency.
@@ -53,5 +53,11 @@ ssh -N -L 1433:localhost:1433 youruser@VM_IP
 | f2_param_sniffing | 2 Parameter sniffing, 1 Plan regression |
 | f3_stale_stats | 3 Stale statistics |
 | f4_blocking | 6 Blocking, 9 Wait-stat shift |
+| f5_implicit_conversion | 5 Implicit conversion (app sends nvarchar to a SQL-collation varchar column) |
+| f6_spill | 7 Memory grant / tempdb spill (Top-N sort sized for 100 rows, asked for 100,000) |
+| f7_index_hygiene | 8 Index hygiene: duplicate key + write-only index on Lab.Accounts |
+| f8_fragmentation | 8 Index hygiene: 100k random GUIDs into Lab.GuidTable |
+| f9_config_change | 10 Configuration change (max server memory → 2048 MB) |
+| f10_deploy | 11 Schema change / deploy (usp_RecentNotes gets a non-SARGable predicate) |
 
-Faults 5-10 (implicit conversion, spill, unused/duplicate index, fragmentation, config change, deploy/DDL) get added in Phase 2.
+f5 and f6 flip rows in `Lab.Switches`, which the workload reads every call: that is how a fault can change what the "application" sends. `reset_all` undoes all ten.

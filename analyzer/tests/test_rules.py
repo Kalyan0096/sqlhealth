@@ -46,9 +46,10 @@ class Builder:
                             f'VALUES ({", ".join("?" for _ in cols)})', [tuple(r.get(c) for c in cols) for r in rows])
 
     def query(self, qid, name, plans, text="(@p int)SELECT ?"):
-        """plans: {plan_id: dict(shape=, scans=, params=, cells={interval_index: (execs, reads, ms)})}"""
-        self.insert("qs_queries", [dict(snapshot_id=self.minutes, database_name=DB, query_id=qid, schema_name="dbo",
-                                        object_name=name, is_internal=0, query_text=text)])
+        """plans: {plan_id: dict(shape=, scans=, params=, cells={interval_index: (execs, reads, ms[, tempdb])})}"""
+        self.insert("qs_queries", [dict(snapshot_id=self.minutes, database_name=DB, query_id=qid,
+                                        schema_name="dbo" if name else None, object_name=name, is_internal=0,
+                                        query_text=text)])
         n_iv = self.minutes // 5
         self.insert("qs_intervals", [dict(snapshot_id=self.minutes, database_name=DB, runtime_stats_interval_id=i,
                                           start_time=str(T0 + dt.timedelta(minutes=5 * i)),
@@ -57,13 +58,14 @@ class Builder:
             self.insert("qs_plans", [dict(snapshot_id=self.minutes, database_name=DB, plan_id=pid, query_id=qid,
                                           plan_shape_hash=p["shape"], scans=p.get("scans", 0), seeks=p.get("seeks", 0),
                                           is_parallel_plan=0, parameter_names=p.get("params"),
-                                          operators=f"Index Seek(dbo.{p.get('table', 'T')}.IX)",
-                                          initial_compile_time=str(T0))])
+                                          operators=p.get("operators", f"Index Seek(dbo.{p.get('table', 'T')}.IX)"),
+                                          implicit_converts=p.get("converts"), initial_compile_time=str(T0))])
             self.insert("qs_runtime_stats", [
                 dict(snapshot_id=self.minutes, database_name=DB, runtime_stats_id=pid * 100 + i, plan_id=pid,
-                     runtime_stats_interval_id=i, count_executions=e, avg_logical_reads=r,
-                     avg_duration_us=ms * 1000, avg_cpu_us=ms * 1000)
-                for i, (e, r, ms) in p["cells"].items()])
+                     runtime_stats_interval_id=i, count_executions=c[0], avg_logical_reads=c[1],
+                     avg_duration_us=c[2] * 1000, avg_cpu_us=c[2] * 1000,
+                     avg_tempdb_pages=c[3] if len(c) > 3 else 0, avg_memory_grant_pages=16)
+                for i, c in p["cells"].items()])
 
     def close(self):
         self.db.commit()
@@ -177,7 +179,7 @@ def test_stale_stats_new_vs_standing(tmp_path):
     _, fs = analyze_path(b.close())
     by_table = {f.object: f for f in fs if f.rule_id == 3}
     assert by_table["dbo.Events"].status == "new" and by_table["dbo.Events"].severity == "high"
-    assert by_table["dbo.Old"].status == "standing" and by_table["dbo.Old"].severity == "low"
+    assert "dbo.Old" not in by_table                   # auto-update will refresh it on next use
     assert "dbo.Empty" not in by_table                 # never built is not "stale"
 
 
@@ -226,6 +228,107 @@ def test_until_cuts_off_query_store_by_interval_end(tmp_path):
     _, before = analyze_path(path, until=str(T0 + dt.timedelta(minutes=21)))
     _, after = analyze_path(path, until=str(T0 + dt.timedelta(minutes=25)))
     assert before == [] and {f.rule_id for f in after} == {1, 2}
+
+
+# ------------------------------------------------------------------------------ rules 5, 7, 8, 10, 11
+CONV = '[{"issue": "Seek Plan", "to_type": "nvarchar(20)", "table": "dbo.Accounts", "column": "Code"}]'
+
+
+def test_implicit_conversion_new_query_with_cheap_sibling(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    b.query(1, None, {10: dict(shape="seek", seeks=1, cells=healthy(6))},
+            text="(@c varchar(20))SELECT Id FROM dbo.Accounts WHERE Code = @c")
+    b.query(2, None, {20: dict(shape="scan", scans=1, converts=CONV, operators="Index Scan(dbo.Accounts.IX_Code)",
+                               cells={i: (500, 3000, 25.0) for i in range(4, 6)})},
+            text="(@c nvarchar(20))SELECT Id FROM dbo.Accounts WHERE Code = @c")
+    _, fs = analyze_path(b.close())
+    f = next(f for f in fs if f.rule_id == 5)
+    assert f.status == "new" and "dbo.Accounts.Code" in f.objects
+    assert any("varchar(20)" in e and "100 reads" in e for e in f.evidence)
+
+
+def test_spill_on_same_plan_is_new(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    cells = {i: (100, 5000, 40.0, 0) for i in range(4)}
+    cells.update({i: (100, 5000, 120.0, 2560) for i in range(4, 6)})
+    b.query(1, "usp_Top", {10: dict(shape="sort", operators="Top N Sort > Clustered Index Scan(dbo.Notes.PK)", cells=cells)})
+    _, fs = analyze_path(b.close())
+    f = next(f for f in fs if f.rule_id == 7)
+    assert f.status == "new" and "20.0 MB" in f.title and "Top N Sort" in f.title
+
+
+def _index_rows(sid, name, keys, writes=0, reads=0, unique=0):
+    return dict(snapshot_id=sid, database_name=DB, schema_name="dbo", table_name="Acc", index_id=hash(name) % 100,
+                index_name=name, type_desc="NONCLUSTERED", is_unique=unique, is_primary_key=0, is_disabled=0,
+                has_filter=0, key_columns=keys, user_seeks=reads, user_scans=0, user_lookups=0, user_updates=writes)
+
+
+def test_duplicate_and_write_only_indexes_created_in_window(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    rows = []
+    for sid in range(1, 31):
+        rows.append(_index_rows(sid, "IX_Code", "Code", writes=10, reads=sid * 50))
+        if sid >= 21:
+            rows.append(_index_rows(sid, "IX_Code_Dup", "Code"))
+            rows.append(_index_rows(sid, "IX_Balance", "Balance", writes=(sid - 20) * 100))
+    b.insert("indexes", rows)
+    _, fs = analyze_path(b.close())
+    hyg = {f.data["kind"]: f for f in fs if f.rule_id == 8}
+    assert hyg["duplicate"].status == "new" and "dbo.Acc.IX_Code_Dup" in hyg["duplicate"].objects
+    assert hyg["duplicate"].recommendation[0].startswith("DROP INDEX IX_Code_Dup ON dbo.Acc")
+    assert hyg["unused"].status == "new" and "dbo.Acc.IX_Balance" in hyg["unused"].objects
+    deploy = [f for f in fs if f.rule_id == 11]
+    assert deploy and hyg["duplicate"].key in deploy[0].related     # the DDL explains the hygiene findings
+
+
+def test_fragmentation_crossing_threshold(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    b.insert("index_frag", [dict(snapshot_id=sid, database_name=DB, schema_name="dbo", table_name="G", index_id=1,
+                                 index_name="PK_G", avg_fragmentation_pct=0.5 if sid < 20 else 98.0,
+                                 page_count=1700 if sid < 20 else 3400) for sid in (1, 6, 11, 16, 21, 26)])
+    _, fs = analyze_path(b.close())
+    f = next(f for f in fs if f.rule_id == 8)
+    assert f.status == "new" and "PK_G" in f.title and any("page splits" in e for e in f.evidence)
+
+
+def test_config_change_and_standing_defaults(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    cfg = []
+    for sid in range(1, 31):
+        cfg.append(dict(snapshot_id=sid, configuration_id=1544, name="max server memory (MB)",
+                        value_in_use="2147483647" if sid < 21 else "2048"))
+        cfg.append(dict(snapshot_id=sid, configuration_id=1538, name="cost threshold for parallelism", value_in_use="5"))
+    b.insert("server_config", cfg)
+    b.insert("server_info", [dict(snapshot_id=sid, cpu_count=4, physical_memory_kb=16 * 1024 * 1024) for sid in range(1, 31)])
+    _, fs = analyze_path(b.close())
+    change = next(f for f in fs if f.rule_id == 10 and f.status == "new")
+    assert change.severity == "high" and "2147483647 to 2048" in change.title and "16,384 MB" in change.title
+    assert "sp_configure 'max server memory (MB)', 2147483647" in change.recommendation[0]
+    standing = [f for f in fs if f.rule_id == 10 and f.status == "standing"]
+    assert [f.object for f in standing] == ["config:cost threshold for parallelism"]   # memory changed, so not standing
+
+
+def test_deploy_regression_across_new_query_ids(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    b.query(1, "usp_Recent", {10: dict(shape="seek", seeks=1, cells={i: (300, 20, 0.3) for i in range(4)})})
+    b.query(2, "usp_Recent", {20: dict(shape="scan", scans=1, cells={i: (300, 900, 30.0) for i in range(4, 6)})})
+    b.insert("objects", [dict(snapshot_id=sid, database_name=DB, object_id=7, schema_name="dbo", object_name="usp_Recent",
+                              type="P", create_date_utc="2025-01-01 00:00:00",
+                              modify_date_utc="2025-01-01 00:00:00" if sid < 21 else str(T0 + dt.timedelta(minutes=19, seconds=30)),
+                              definition_hash="0xAA" if sid < 21 else "0xBB") for sid in range(1, 31)])
+    _, fs = analyze_path(b.close())
+    f = next(f for f in fs if f.rule_id == 11)
+    assert f.object == "dbo.usp_Recent" and "Deploy regressed" in f.title and f.severity in ("high", "medium")
+    assert not any(f.rule_id == 1 for f in fs)       # new statements, so not a plan regression
+
+
+def test_sp_recompile_like_modify_without_code_change_is_quiet(tmp_path):
+    b = Builder(tmp_path / "r.sqlite")
+    b.insert("objects", [dict(snapshot_id=sid, database_name=DB, object_id=7, schema_name="dbo", object_name="usp_X",
+                              type="P", modify_date_utc=str(T0 + dt.timedelta(minutes=sid // 21 * 20)),
+                              definition_hash="0xAA") for sid in range(1, 31)])
+    _, fs = analyze_path(b.close())
+    assert fs == []
 
 
 # ------------------------------------------------------------------------------ real lab data

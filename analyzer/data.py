@@ -56,6 +56,12 @@ class Repo:
             return []
         return [dict(r) for r in self.db.execute(f'SELECT * FROM "{table}"')]
 
+    def by_snapshot_cached(self, table):
+        cache = self.__dict__.setdefault("_bs_cache", {})
+        if table not in cache:
+            cache[table] = self.by_snapshot(table)
+        return cache[table]
+
     def by_snapshot(self, table):
         out = defaultdict(list)
         for r in self.rows(table):
@@ -93,7 +99,8 @@ class Repo:
         for p in self.plans.values():
             p["tables"] = plan_tables(p.get("operators"))
         # (db, plan_id) -> {interval_start: stats}; execution types merged
-        agg = defaultdict(lambda: defaultdict(lambda: dict(execs=0, reads=0.0, dur=0.0, cpu=0.0)))
+        agg = defaultdict(lambda: defaultdict(lambda: dict(execs=0, reads=0.0, dur=0.0, cpu=0.0,
+                                                           tempdb=0.0, grant=0.0)))
         for r in self.keyed_rows("qs_runtime_stats"):
             iv = self.intervals.get((r["database_name"], r["runtime_stats_interval_id"]))
             if not iv or (r["database_name"], r["plan_id"]) not in self.plans:
@@ -104,6 +111,8 @@ class Repo:
             a["reads"] += (r["avg_logical_reads"] or 0) * n
             a["dur"] += (r["avg_duration_us"] or 0) * n / 1000.0
             a["cpu"] += (r["avg_cpu_us"] or 0) * n / 1000.0
+            a["tempdb"] += (r.get("avg_tempdb_pages") or 0) * n          # 8 KB pages
+            a["grant"] += (r.get("avg_memory_grant_pages") or 0) * n
         self.plan_intervals = {k: dict(v) for k, v in agg.items()}
         # Query Store lock waits per (db, plan_id, interval start)
         self.qs_waits = defaultdict(float)
@@ -134,6 +143,12 @@ class Repo:
                 out[(r["database_name"], f"{r['schema_name']}.{r['table_name']}")][r["snapshot_id"]][r["index_name"]] = \
                     [c.strip() for c in (r.get("key_columns") or "").split(",") if c.strip()]
         return out
+
+    def interval_end(self, db, start):
+        for (d, _), (s, e) in self.intervals.items():
+            if d == db and s == start:
+                return e
+        return start
 
     def schema_changes(self):
         """Indexes that disappeared or appeared between consecutive snapshots."""

@@ -61,6 +61,8 @@ INSERT @checks (scope, name, q) VALUES
  ('database', 'dm_db_partition_stats',     N'SELECT @c = COUNT_BIG(*) FROM sys.dm_db_partition_stats'),
  ('database', 'stats_meta (STATS_DATE)',   N'SELECT @c = COUNT_BIG(STATS_DATE(s.object_id, s.stats_id)) FROM sys.stats s JOIN sys.objects o ON o.object_id = s.object_id AND o.is_ms_shipped = 0'),
  ('database', 'sysindexes.rowmodctr',      N'SELECT @c = COUNT_BIG(rowmodctr) FROM sys.sysindexes WHERE id > 100'),
+ ('database', 'objects (OBJECT_DEFINITION)', N'SELECT @c = COUNT_BIG(HASHBYTES(''SHA2_256'', OBJECT_DEFINITION(o.object_id))) FROM sys.objects o WHERE o.is_ms_shipped = 0 AND o.type = ''P'''),
+ ('database', 'dm_db_index_physical_stats', N'SELECT @c = COUNT_BIG(*) FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, ''LIMITED'')'),
  ('server',   'dm_db_index_usage_stats',   N'SELECT @c = COUNT_BIG(*) FROM sys.dm_db_index_usage_stats WHERE database_id = DB_ID()'),
  ('server',   'dm_db_missing_index_details', N'SELECT @c = COUNT_BIG(*) FROM sys.dm_db_missing_index_details'),
  ('server',   'dm_os_wait_stats',          N'SELECT @c = COUNT_BIG(*) FROM sys.dm_os_wait_stats'),

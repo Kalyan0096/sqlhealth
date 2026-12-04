@@ -22,7 +22,7 @@ step "2b. M4: read-only collector login + permission probe"
 ./create_collector_login.sh 2>&1 | tee results/01b_collector_login.txt || exit 1
 source "$HOME/.sqllab.env"
 export SHI_SERVER=127.0.0.1 SHI_PORT=1433 SHI_USER=shi_collector SHI_PASSWORD="$COLLECTOR_PASSWORD" \
-       SHI_DATABASES=WideWorldImporters
+       SHI_DATABASES=WideWorldImporters SHI_SLOW_EVERY_MIN=5   # lab: fragmentation every 5 min, not 15
 (cd .. && $PY -m collector.snapshot probe --report lab/results/06_collector_probe.txt) || echo "!! collector probe reported problems"
 
 step "3. Workload for $((BASELINE + FAULT)) min (baseline $BASELINE, faults $FAULT) + collector every 60 s"
@@ -36,7 +36,8 @@ step "4. Check before faults"
 ./run_sql.sh sql/m3_check.sql > results/02_check_before_faults.txt 2>&1
 
 step "5. Inject faults"
-{ ./inject.sh f1_missing_index; ./inject.sh f2_param_sniffing; ./inject.sh f3_stale_stats; ./inject.sh f4_blocking; } \
+{ for f in f1_missing_index f2_param_sniffing f3_stale_stats f4_blocking f5_implicit_conversion f6_spill \
+           f7_index_hygiene f8_fragmentation f9_config_change f10_deploy; do ./inject.sh "$f"; done; } \
   2>&1 | tee results/03_inject.txt
 
 step "6. Let the workload run on the faulty lab"

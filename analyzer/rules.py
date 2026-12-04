@@ -10,13 +10,16 @@ Principles (from the M4 data):
 """
 import datetime as dt
 import math
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 
 from .data import fmt
 
 RULE_NAMES = {1: "Plan regression", 2: "Parameter sniffing", 3: "Stale statistics",
-              4: "Missing index", 6: "Blocking", 9: "Wait-stat shift"}
+              4: "Missing index", 5: "Implicit conversion", 6: "Blocking", 7: "tempdb spill",
+              8: "Index hygiene", 9: "Wait-stat shift", 10: "Configuration change",
+              11: "Schema change / deploy"}
 
 T = dict(
     baseline_days=7,          # history window used as the baseline for a plan change
@@ -65,14 +68,22 @@ class Finding:
 
 
 def analyze(repo):
+    from . import rules2
     ctx = Ctx(repo)
     findings = []
     findings += stale_statistics(ctx)
     findings += missing_indexes(ctx)
+    findings += rules2.implicit_conversions(ctx)
+    findings += rules2.spills(ctx)
     findings += plan_regressions(ctx, findings)
     findings += blocking(ctx)
+    findings += rules2.index_hygiene(ctx)
+    findings += rules2.config_findings(ctx)
     findings += wait_shifts(ctx, findings)
+    findings += rules2.deploy_findings(ctx, findings)
     findings = fold_covering_suggestions(findings)
+    findings = drop_self_healing_stats(findings)
+    link_same_query(findings)
     findings.sort(key=lambda f: (f.status != "new", SEVERITY_ORDER[f.severity], f.first_seen, f.rule_id))
     return findings
 
@@ -80,7 +91,11 @@ def analyze(repo):
 class Ctx:
     def __init__(self, repo):
         self.repo = repo
+        from . import rules2
         self.changes = repo.schema_changes()
+        self.object_changes = rules2.object_changes(repo)
+        self.config_changes = rules2.config_changes(repo)
+        self.object_names = rules2.object_names(repo)
         self.db_info = {}
         for r in repo.rows("db_info"):
             self.db_info[r["database_name"]] = r          # latest snapshot wins
@@ -173,7 +188,7 @@ def stale_statistics(ctx):
             f.recommendation.append("Running UPDATE STATISTICS without NORECOMPUTE also clears the flag, so "
                                     f"automatic updates resume ({', '.join(s['name'] for s in frozen)}).")
         f.data = dict(db=db, table=table, stats=[s["name"] for s in stats], norecompute=bool(frozen),
-                      first_sid=first_sid)
+                      auto_off=auto_off, first_sid=first_sid)
         out.append(f)
     return out
 
@@ -247,12 +262,13 @@ def missing_indexes(ctx):
 
 # =============================================================================== rules 1 + 2
 def _agg(cells):
-    a = dict(execs=0, reads=0.0, dur=0.0, cpu=0.0)
+    a = dict(execs=0, reads=0.0, dur=0.0, cpu=0.0, tempdb=0.0, grant=0.0)
     for c in cells:
         for k in a:
-            a[k] += c[k]
+            a[k] += c.get(k, 0)
     n = a["execs"] or 1
-    return dict(execs=a["execs"], reads=a["reads"] / n, ms=a["dur"] / n, cpu=a["cpu"] / n)
+    return dict(execs=a["execs"], reads=a["reads"] / n, ms=a["dur"] / n, cpu=a["cpu"] / n,
+                tempdb=a["tempdb"] / n, grant=a["grant"] / n)
 
 
 def _worse(base, new):
@@ -357,7 +373,11 @@ def _regression_findings(ctx, db, qid, q, series, regressed, stale_by_table, mi_
     dropped = [c for c in ctx.changes if c["db"] == db and c["table"] in tables and c["kind"] == "dropped"
                and lo <= c["at"] <= hi]
     stale = [f for (d, t), f in stale_by_table.items() if d == db and t in tables and lo <= f.first_seen <= hi]
+    deploys = [c for c in ctx.object_changes if c["db"] == db and c["object"] == label
+               and c["kind"] == "code changed" and lo <= c["at"] <= hi]
     causes = []
+    if deploys:
+        causes.append("deploy")
     if dropped:
         causes.append("index_dropped")
     if stale:
@@ -389,6 +409,8 @@ def _regression_findings(ctx, db, qid, q, series, regressed, stale_by_table, mi_
         if r["kind"] == "same_shape":
             f.evidence.append("Same operators as the healthy plan but far more work per call: the estimates no "
                               "longer match the data (the stale-statistics signature).")
+    for c in deploys:
+        f.evidence.append(f"Cause: the code of {label} changed at {fmt(c['at'])} (definition hash differs).")
     for c in dropped:
         f.evidence.append(f"Cause: index {c['index']} ({', '.join(c['keys'])}) on {c['table']} disappeared at {fmt(c['at'])}.")
     for s in stale:
@@ -410,6 +432,8 @@ def _regression_findings(ctx, db, qid, q, series, regressed, stale_by_table, mi_
                                 f"@query_id = {qid}, @plan_id = {good[0]}; remove the force once the cause is fixed.")
     if "parameter_sensitive" in causes:
         f.recommendation.append("See the Parameter sniffing finding for the lasting fix.")
+    if "deploy" in causes:
+        f.recommendation.append("See the Schema change / deploy finding: compare the old and new code.")
     if not causes:
         f.recommendation.append(f"Compare plan {good[0] if good else '?'} with plan {worst['pid']} in Query Store "
                                 "(Regressed Queries report) to see what changed.")
@@ -506,8 +530,16 @@ def blocking(ctx):
                           f"{h.get('open_transaction_count') or 0} open transaction(s), command {h.get('command') or '-'}, "
                           f"wait {h.get('wait_type') or '-'}, program '{h.get('program_name') or '?'}', "
                           f"current statement: {' '.join((h.get('statement_text') or '?').split())[:120]}")
-        f.evidence.append(f"Blocked work: {', '.join(objs) or 'ad hoc statements'}; resource "
-                          f"{sorted({(r.get('wait_resource') or '').strip() for r in ep['members']})[0] or '?'}.")
+        res = sorted({(r.get('wait_resource') or '').strip() for r in ep['members']})[0] or '?'
+        locked = None
+        m = re.match(r"OBJECT:\s*\d+:(\d+):", res)
+        if m:
+            locked = ctx.object_names.get(int(m.group(1)))
+        if locked:
+            f.objects.add(locked)
+            f.title += f" on {locked}"
+        f.evidence.append(f"Blocked work: {', '.join(objs) or 'ad hoc statements'}; waiting on {res}"
+                          + (f" = {locked}" if locked else "") + ".")
         qs = defaultdict(float)
         lo, hi = t0 - dt.timedelta(minutes=5), t1 + dt.timedelta(milliseconds=max_wait, minutes=5)
         for (db, pid, start, cat), ms in repo.qs_waits.items():
@@ -550,6 +582,14 @@ CATEGORIES = [("LCK_M_", "Lock"), ("CXPACKET", "Parallelism"), ("CXCONSUMER", "P
               ("RESOURCE_SEMAPHORE", "Memory grant"), ("CMEMTHREAD", "Memory"),
               ("ASYNC_NETWORK_IO", "Network / client"), ("IO_COMPLETION", "Other IO"),
               ("ASYNC_IO_COMPLETION", "Other IO"), ("BACKUP", "Backup"), ("HADR_", "Availability groups")]
+
+
+# Which other findings can explain a shift in each wait category (besides plan regressions).
+CAUSES_BY_CATEGORY = {
+    "Parallelism": {5, 7, 11}, "CPU": {5, 7, 10, 11}, "Latch": {5, 7, 11}, "Buffer latch": {5, 7, 8},
+    "Buffer IO": {5, 7, 8, 10, 11}, "Other IO": {7, 8, 10}, "Memory grant": {7, 10}, "Memory": {7, 10},
+    "Transaction log IO": {8, 11}, "Other": {5, 7, 8, 10, 11},
+}
 
 
 def wait_category(w):
@@ -631,12 +671,15 @@ def wait_shifts(ctx, prior):
                 linked = [r for r in regressions if lo <= r.first_seen <= hi and any(
                     (repo.plans[(r.data["db"], pid)].get("scans") or 0) > 0
                     or repo.plans[(r.data["db"], pid)].get("is_parallel_plan") for pid in r.data["plans"])]
+                causes = CAUSES_BY_CATEGORY.get(cat, set())
+                linked += [g for g in prior if g.rule_id in causes and g.status == "new"
+                           and lo <= g.first_seen <= hi and g not in linked]
                 for r in linked:
                     f.link(r)
                 if linked:
-                    f.evidence.append("Starts with plan regressions that added scans or parallel plans: "
-                                      + ", ".join(sorted({r.object for r in linked})))
-                    f.recommendation.append("Fix the linked plan regressions first; this shift should follow.")
+                    f.evidence.append("Starts with: " + "; ".join(
+                        f"{r.rule} on {r.object}" for r in sorted(linked, key=lambda r: r.first_seen)))
+                    f.recommendation.append("Fix the linked findings first; this shift should follow.")
                 else:
                     f.recommendation.append(f"Look at the top {cat} waiters in Query Store wait stats for "
                                             "this window.")
@@ -674,3 +717,27 @@ def fold_covering_suggestions(findings):
                 continue
         keep.append(f)
     return keep
+
+
+def drop_self_healing_stats(findings):
+    """Stale statistics that SQL Server will refresh by itself (auto-update on, no NORECOMPUTE)
+    and that no regression points at are not worth a finding: they fix themselves on next use."""
+    keep = []
+    for f in findings:
+        if f.rule_id == 3 and not f.data.get("norecompute") and not f.data.get("auto_off") and not f.related:
+            continue
+        keep.append(f)
+    return keep
+
+
+def link_same_query(findings):
+    """Findings about the same query (e.g. a spill and the regression it causes) are one story."""
+    by_q = defaultdict(list)
+    for f in findings:
+        if "query_id" in f.data and "db" in f.data:
+            by_q[(f.data["db"], f.data["query_id"])].append(f)
+    for fs in by_q.values():
+        for a in fs:
+            for b in fs:
+                if a is not b:
+                    a.link(b)

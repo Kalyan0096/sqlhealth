@@ -12,6 +12,8 @@ ALTER DATABASE WideWorldImporters SET QUERY_STORE (
     DATA_FLUSH_INTERVAL_SECONDS = 60,
     MAX_STORAGE_SIZE_MB = 1024,
     SIZE_BASED_CLEANUP_MODE = AUTO);
+-- Advanced options visible from the start, so f9 (max server memory) is the only config change.
+EXEC sp_configure 'show advanced options', 1; RECONFIGURE;
 -- Make sure automatic plan correction doesn't fix our faults before we detect them.
 ALTER DATABASE WideWorldImporters SET AUTOMATIC_TUNING (FORCE_LAST_GOOD_PLAN = OFF);
 GO

@@ -117,3 +117,25 @@ def test_guard_refuses_sysadmin(tmp_path, monkeypatch):
         raise AssertionError("should have refused")
     except snapshot.PrivilegeError as e:
         assert "is_sysadmin" in str(e)
+
+
+CONVERT_PLAN = """<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan"><BatchSequence><Batch><Statements>
+<StmtSimple StatementText="SELECT ..."><QueryPlan><Warnings>
+<PlanAffectingConvert ConvertIssue="Seek Plan" Expression="CONVERT_IMPLICIT(nvarchar(20),[WWI].[Lab].[Accounts].[AccountCode],0)=[@c]"/>
+<PlanAffectingConvert ConvertIssue="Cardinality Estimate" Expression="CONVERT_IMPLICIT(int,[@p],0)"/>
+</Warnings><RelOp PhysicalOp="Index Scan"><IndexScan><Object Schema="[Lab]" Table="[Accounts]" Index="[IX_Accounts_Code]"/></IndexScan></RelOp>
+</QueryPlan></StmtSimple></Statements></Batch></BatchSequence></ShowPlanXML>"""
+
+
+def test_plan_summary_records_implicit_conversion_column_only():
+    import json
+    row = privacy.summarise_plan({"plan_id": 2, "query_plan": CONVERT_PLAN})
+    assert "PlanAffectingConvert:Seek Plan" in row["warnings"]
+    assert "PlanAffectingConvert:Cardinality Estimate" in row["warnings"]
+    conv = json.loads(row["implicit_converts"])
+    assert conv == [{"issue": "Seek Plan", "to_type": "nvarchar(20)", "table": "Lab.Accounts", "column": "AccountCode"}]
+
+
+def test_slow_queries_have_a_schedule():
+    slow = {q.name: q.every_minutes for q in manifest.QUERIES if q.every_minutes}
+    assert slow == {"index_frag": 15}

@@ -44,6 +44,7 @@ class Query:
     optional: bool = False        # failure is expected/acceptable (permission probes)
     note: str = ""
     min_major: int = 13           # SQL Server 2016 = 13 (Query Store)
+    every_minutes: int = 0        # >0: expensive query, run at most this often (SHI_SLOW_EVERY_MIN overrides)
 
 
 QUERIES: list[Query] = [
@@ -175,6 +176,33 @@ SELECT OBJECT_SCHEMA_NAME(s.object_id) AS schema_name, OBJECT_NAME(s.object_id) 
 FROM sys.stats s {USER_TABLE.format(col='s.object_id')}
 CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) sp""",
           optional=True, note="expected empty or denied for a read-only login"),
+
+    # Objects and a hash of their code, to see deploys and DDL (rule 11). The definition text
+    # itself is never stored: only its SHA-256, so "did this procedure change?" is answerable.
+    # sys.objects dates are server-local; shifted to UTC here.
+    Query("objects", "database", """
+SELECT o.object_id AS object_id, SCHEMA_NAME(o.schema_id) AS schema_name, o.name AS object_name,
+       RTRIM(o.type) AS type,
+       DATEADD(MINUTE, DATEDIFF(MINUTE, GETDATE(), GETUTCDATE()), o.create_date) AS create_date_utc,
+       DATEADD(MINUTE, DATEDIFF(MINUTE, GETDATE(), GETUTCDATE()), o.modify_date) AS modify_date_utc,
+       CONVERT(varchar(66), HASHBYTES('SHA2_256', OBJECT_DEFINITION(o.object_id)), 1) AS definition_hash
+FROM sys.objects o
+WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'TR')""",
+          note="names, dates and a code hash only; definitions are never stored"),
+
+    # Fragmentation (rule 8). LIMITED mode reads only the upper index levels, never data rows,
+    # and needs VIEW DATABASE (PERFORMANCE) STATE for object_id = NULL. Still the most
+    # expensive query here, so it runs every 15 minutes, not every snapshot.
+    Query("index_frag", "database", f"""
+SELECT OBJECT_SCHEMA_NAME(ps.object_id) AS schema_name, OBJECT_NAME(ps.object_id) AS table_name,
+       ps.index_id AS index_id, i.name AS index_name, ps.index_type_desc AS index_type,
+       ps.avg_fragmentation_in_percent AS avg_fragmentation_pct, ps.fragment_count AS fragment_count,
+       ps.page_count AS page_count
+FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, 'LIMITED') ps
+JOIN sys.indexes i ON i.object_id = ps.object_id AND i.index_id = ps.index_id
+{USER_TABLE.format(col='ps.object_id')}
+WHERE ps.page_count >= 100 AND ps.alloc_unit_type_desc = 'IN_ROW_DATA' AND ps.index_level = 0""",
+          every_minutes=15, note="LIMITED mode; every 15 min by default"),
 
     # ---------------------------------------------------------------- Query Store
     Query("qs_intervals", "database", f"""

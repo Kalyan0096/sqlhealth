@@ -104,7 +104,7 @@ def summarise_plan(row):
     row.update(plan_parse_ok=0, est_rows=None, est_cost=None, ce_version=None,
                optimization_level=None, early_abort=None, operators=None, plan_shape_hash=None,
                scans=0, seeks=0, key_lookups=0, missing_index_count=0, missing_indexes=None,
-               warnings=None, parameter_names=None)
+               warnings=None, implicit_converts=None, parameter_names=None)
     if not xml:
         return row
     try:
@@ -150,17 +150,42 @@ def summarise_plan(row):
     row["missing_index_count"] = len(missing)
     row["missing_indexes"] = json.dumps(missing) if missing else None
 
-    warnings = set()
+    warnings, converts = set(), []
     for w in root.iter(f"{_NS}Warnings"):
         warnings.update(k for k, v in w.attrib.items() if v in ("true", "1"))
-        warnings.update(child.tag.replace(_NS, "") for child in w)
+        for child in w:
+            tag = child.tag.replace(_NS, "")
+            if tag == "PlanAffectingConvert":
+                issue = child.get("ConvertIssue") or "?"
+                warnings.add(f"{tag}:{issue}")
+                conv = _convert_column(child.get("Expression"))
+                if conv:
+                    converts.append(dict(issue=issue, **conv))
+            else:
+                warnings.add(tag)
     row["warnings"] = ",".join(sorted(warnings)) or None
+    # Which column was converted to what type. Identifiers only: expressions that convert a
+    # parameter or a constant carry no column and are dropped.
+    row["implicit_converts"] = json.dumps(converts) if converts else None
 
     params = sorted({c.get("Column") for pl in root.iter(f"{_NS}ParameterList")
                      for c in pl.iter(f"{_NS}ColumnReference") if c.get("Column")})
     row["parameter_names"] = ",".join(params) or None   # names only; values are discarded
     row["plan_parse_ok"] = 1
     return row
+
+
+_CONVERT_RE = re.compile(r"CONVERT_IMPLICIT\(([A-Za-z0-9_]+(?:\((?:max|\d+(?:,\d+)?)\))?),((?:\[[^\]]+\]\.?)+)")
+
+
+def _convert_column(expr):
+    m = _CONVERT_RE.search(expr or "")
+    if not m:
+        return None
+    parts = re.findall(r"\[([^\]]+)\]", m.group(2))
+    if len(parts) < 2:
+        return None
+    return {"to_type": m.group(1), "table": ".".join(parts[-3:-1]), "column": parts[-1]}
 
 
 def _f(v):

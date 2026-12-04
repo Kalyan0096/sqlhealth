@@ -75,6 +75,12 @@ class Repository:
             "SELECT MAX(started_at_utc) FROM snapshots WHERE finished_at_utc IS NOT NULL").fetchone()
         return row[0]
 
+    def last_ok_run(self, query):
+        row = self.db.execute(
+            "SELECT MAX(s.started_at_utc) FROM query_runs r JOIN snapshots s ON s.snapshot_id = r.snapshot_id "
+            "WHERE r.query_name = ? AND r.status = 'ok'", (query,)).fetchone()
+        return dt.datetime.fromisoformat(row[0]) if row and row[0] else None
+
     def log_run(self, snapshot_id, query, database, status, rows, ms, error=None):
         self.db.execute("INSERT INTO query_runs VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (snapshot_id, query, database, status, rows, ms, error))
