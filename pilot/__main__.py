@@ -158,10 +158,19 @@ def cmd_status(a):
     mb = repo_mb()
     say(f"Repository {REPO}: {mb:,.1f} MB, {n:,} snapshots from {t0:%Y-%m-%d %H:%M} to {t1:%Y-%m-%d %H:%M} UTC")
     age = (now - t1).total_seconds() / 60
-    say(f"Last snapshot {age:,.0f} min ago" + ("  <- collector not running?" if age > 5 else " (collector running)"))
-    if n > 1:
-        say(f"Growth about {mb / days:,.0f} MB/day; 7 days would be about {mb / days * 7:,.0f} MB"
-            + ("  <- consider SHI_META_EVERY_MIN=5 or a lower --max-mb" if mb / days * 7 > 2000 else ""))
+    say(f"Last snapshot {age:,.0f} min ago" + ("  <- collector not running?" if age > 5 else " (snapshots arriving)"))
+    if (t1 - t0).total_seconds() < 3600:
+        # The first snapshot loads all Query Store history and every metadata list, so a few minutes
+        # of data overstate the daily growth several times over.
+        say("Growth: too early to project (needs an hour of snapshots)")
+    else:
+        week = mb / days * 7
+        tip = ""
+        if week > 2000:
+            meta = (load_settings().get("SHI_META_EVERY_MIN") if ENV_FILE.exists() else "") or "0"
+            tip = ("  <- set SHI_META_EVERY_MIN=5 in pilot.env" if float(meta) < 5 else
+                   "  <- raise --max-mb, or cover fewer databases")
+        say(f"Growth about {mb / days:,.0f} MB/day; 7 days would be about {week:,.0f} MB{tip}")
     hour_ago = (t1 - dt.timedelta(hours=1)).isoformat(sep=" ")
     bad = db.execute("SELECT r.query_name, COUNT(*), SUM(r.error LIKE 'error 1222:%') FROM query_runs r "
                      "JOIN snapshots s USING (snapshot_id) WHERE r.status = 'error' AND s.started_at_utc >= ? "

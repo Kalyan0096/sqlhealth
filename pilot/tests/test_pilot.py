@@ -42,7 +42,8 @@ def test_status_runs_on_a_lab_repository(pilot, capsys):
     m, _ = pilot
     assert m.main(["status"]) == 0
     out = capsys.readouterr().out
-    assert "32 snapshots" in out and "MB/day" in out and "lock timeouts (error 1222)" in out
+    assert "32 snapshots" in out and "lock timeouts (error 1222)" in out
+    assert "too early to project" in out and "MB/day" not in out      # 31 minutes of lab data
 
 
 def test_report_writes_a_bundle_without_the_repository(pilot):
