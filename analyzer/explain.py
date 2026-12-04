@@ -100,7 +100,7 @@ def fixed_actions(f):
 
     A paraphrase can pass check() and still drop a condition ("script it out first", "test on a copy"),
     so for these the model writes only what_happened and why_it_matters."""
-    text = " ".join(r.strip() for r in f.recommendation)
+    text = "\n".join(r.strip() for r in f.recommendation)   # one per line: a "-- comment" must not swallow the next one
     if text and (SQL_COMMAND.search(text) or any(re.search(rf"\b{re.escape(w)}", text.lower()) for w in RISKY_WORDS)):
         return text
     return None
@@ -305,7 +305,7 @@ def evaluate(repo_path, model=None, out=print):
             if a["reasons"]:
                 out(f"     attempt {i + 1} rejected: {'; '.join(a['reasons'])}")
         for k in FIELDS:
-            out(f"     {k.replace('_', ' ')}: {e['text'][k]}")
+            out(f"     {k.replace('_', ' ')}: " + e["text"][k].replace("\n", "\n" + " " * (len(k) + 7)))
         for label, bad in perturbations(f, e["text"]):
             stats["perturbed"] += 1
             stats["caught"] += bool(check(bad, f, fact_text))

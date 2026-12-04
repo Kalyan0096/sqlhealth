@@ -80,7 +80,7 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 8px;border-bott
 .rule{font-size:12px;color:#5b6475}.meta{font-size:12px;color:#5b6475;margin:2px 0 6px}
 ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}.rec li{list-style:'→ '}.rel a{margin-right:6px}
 details summary{cursor:pointer;color:#3b6fd4;margin:8px 0}
-.plain{background:#f3f7ff;border-left:3px solid #3b6fd4;padding:6px 10px;margin:6px 0 8px}.plain p{margin:2px 0}table{border-collapse:collapse;width:100%}
+.plain{background:#f3f7ff;border-left:3px solid #3b6fd4;padding:6px 10px;margin:6px 0 8px}.plain p{margin:2px 0;white-space:pre-line}table{border-collapse:collapse;width:100%}
 td,th{border-bottom:1px solid #e3e6ec;padding:5px 8px;text-align:left}th{background:#f5f7fa}
 """
 

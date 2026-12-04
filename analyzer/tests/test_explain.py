@@ -145,3 +145,11 @@ def test_eval_passes_without_a_model():
     lines = []
     ok, stats = explain.evaluate(str(RUN), None, lines.append)
     assert ok and stats["contradictions"] == 0 and stats["caught"] == stats["perturbed"] > 0
+
+
+def test_verbatim_actions_keep_one_recommendation_per_line(lab):
+    _, fs, *_ = lab
+    f = next(f for f in fs if f.status == "new" and len(f.recommendation) > 1 and explain.fixed_actions(f)
+             and any("--" in r for r in f.recommendation))
+    lines = explain.fixed_actions(f).split("\n")
+    assert lines == [r.strip() for r in f.recommendation]      # a "-- comment" never runs into the next action
