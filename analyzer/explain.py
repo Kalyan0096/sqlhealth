@@ -46,6 +46,18 @@ RULE_WHY = {
     11: "A code or schema change is the most common cause of a sudden change in behaviour.",
 }
 
+WHY_BY_KIND = {   # finding key prefix -> a sentence that fits that kind better than the rule's
+    "8:frag:": "Fragmentation wastes space and makes large range scans read more pages; it is rarely why a single query is slow.",
+}
+
+
+def why(f):
+    for prefix, text in WHY_BY_KIND.items():
+        if f.key.startswith(prefix):
+            return text
+    return RULE_WHY.get(f.rule_id, "See the evidence.")
+
+
 # Cause vocabulary: the model may name a cause only if the facts name it too.
 CAUSES = {
     "parameter sniffing": ["sniff", "atypical", "parameter sensitive", "parameter-sensitive"],
@@ -77,6 +89,23 @@ OVER = re.compile(r"\b(resolved|no longer|has stopped|stopped happening|went awa
 SEVERITY = re.compile(r"\b(critical|high|medium|moderate|low)[- ](?:severity|priority|risk|impact)\b", re.I)
 
 
+SYSTEM_NO_ACTIONS = SYSTEM.replace(
+    "- what_to_do must only restate the recommended actions in the facts (or say to look at the related finding).\n", ""
+).replace('{"what_happened": "...", "why_it_matters": "...", "what_to_do": "..."}',
+          '{"what_happened": "...", "why_it_matters": "..."}')
+
+
+def fixed_actions(f):
+    """Recommendations that run T-SQL or do something risky are shown exactly as the rules engine wrote them.
+
+    A paraphrase can pass check() and still drop a condition ("script it out first", "test on a copy"),
+    so for these the model writes only what_happened and why_it_matters."""
+    text = " ".join(r.strip() for r in f.recommendation)
+    if text and (SQL_COMMAND.search(text) or any(re.search(rf"\b{re.escape(w)}", text.lower()) for w in RISKY_WORDS)):
+        return text
+    return None
+
+
 # ------------------------------------------------------------------ facts
 def facts(f, num, by_key):
     """The text the model sees, and the same text is the reference the checker compares with."""
@@ -85,7 +114,7 @@ def facts(f, num, by_key):
              f"Severity: {f.severity}. Status: {'new in this window' if f.status == 'new' else 'already present at the start of the window'}. "
              f"{'Still active at the last snapshot.' if f.active else 'No longer active at the last snapshot.'}",
              f"Object: {f.object}", f"Title: {f.title}",
-             f"Why this kind of finding matters: {RULE_WHY.get(f.rule_id, 'See the evidence.')}", "Evidence:"]
+             f"Why this kind of finding matters: {why(f)}", "Evidence:"]
     lines += [f"- {e}" for e in f.evidence] or ["- (none)"]
     lines.append("Recommended actions:")
     lines += [f"- {r}" for r in f.recommendation] or ["- (none)"]
@@ -113,7 +142,8 @@ def check(answer, f, fact_text):
     text = " ".join(answer[k] for k in FIELDS)
     low, flow = text.lower(), fact_text.lower()
     reasons = []
-    if any(len(answer[k]) > 700 for k in FIELDS):
+    fixed = fixed_actions(f)
+    if any(len(answer[k]) > 700 and not (k == "what_to_do" and answer[k] == fixed) for k in FIELDS):
         reasons.append("answer too long")
     for d in set(DATE.findall(text)) - set(DATE.findall(fact_text)):
         reasons.append(f"date {d} is not in the facts")
@@ -151,12 +181,12 @@ def check(answer, f, fact_text):
 def template(f, num, by_key):
     """Fallback text: only the facts, rearranged. Always passes check()."""
     rel = [by_key[k] for k in f.related if k in by_key]
-    todo = f.recommendation[0] if f.recommendation else (
+    todo = fixed_actions(f) or f.recommendation[0] if f.recommendation else (
         f"See the related finding #{num[rel[0].key]} ({rel[0].rule})." if rel else "No action is recommended yet.")
     happened = f.title.rstrip(".") + "."
     if not f.active:
         happened += " It is no longer active."
-    return {"what_happened": happened, "why_it_matters": RULE_WHY.get(f.rule_id, "See the evidence."),
+    return {"what_happened": happened, "why_it_matters": why(f),
             "what_to_do": todo}
 
 
@@ -199,22 +229,27 @@ def explain(f, num, by_key, model=None, retries=1):
     """{'source': 'model'|'template', 'text': {...}, 'attempts': [...]} for one finding."""
     fact_text = facts(f, num, by_key)
     attempts = []
+    fixed = fixed_actions(f)
     if model is not None:
-        messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": fact_text}]
+        messages = [{"role": "system", "content": SYSTEM_NO_ACTIONS if fixed else SYSTEM},
+                    {"role": "user", "content": fact_text}]
         for _ in range(1 + retries):
             t0 = time.monotonic()
             raw = model(messages)
             answer = _parse(raw)
+            if fixed and isinstance(answer, dict):
+                answer = dict(answer, what_to_do=fixed)
             reasons = check(answer, f, fact_text) if answer is not None else ["not valid JSON"]
             attempts.append(dict(seconds=round(time.monotonic() - t0, 1), reasons=reasons))
             if not reasons:
-                return dict(source="model", model=getattr(model, "name", "model"), text=answer, attempts=attempts)
+                return dict(source="model", model=getattr(model, "name", "model"), text=answer, attempts=attempts,
+                            actions="verbatim" if fixed else "model")
             messages += [{"role": "assistant", "content": raw},
                          {"role": "user", "content": "Rejected: " + "; ".join(reasons)
                           + ". Answer again with the same JSON fields, using only the facts."}]
     text = template(f, num, by_key)
     assert check(text, f, fact_text) == [], check(text, f, fact_text)
-    return dict(source="template", model=None, text=text, attempts=attempts)
+    return dict(source="template", model=None, text=text, attempts=attempts, actions="verbatim" if fixed else "template")
 
 
 def explain_all(findings, model=None, only_new=True):
@@ -250,7 +285,7 @@ def evaluate(repo_path, model=None, out=print):
     targets = [f for f in findings if f.status == "new"]
     out(f"Explainer eval: {repo_path}")
     out(f"  model: {getattr(model, 'name', None) or 'none (template only)'}; {len(targets)} new findings")
-    stats = dict(first=0, retry=0, template=0, contradictions=0, caught=0, perturbed=0)
+    stats = dict(first=0, retry=0, template=0, contradictions=0, caught=0, perturbed=0, verbatim=0)
     t_all = time.monotonic()
     explanations = {}
     for f in targets:
@@ -258,12 +293,14 @@ def evaluate(repo_path, model=None, out=print):
         fact_text = facts(f, num, by_key)
         final = check(e["text"], f, fact_text)
         stats["contradictions"] += bool(final)
+        stats["verbatim"] += e.get("actions") == "verbatim"
         n = len(e["attempts"])
         state = ("model, first answer" if e["source"] == "model" and n == 1 else
                  "model, after retry" if e["source"] == "model" else "template")
         stats["first" if state.endswith("first answer") else "retry" if "retry" in state else "template"] += 1
         out(f"\n  #{num[f.key]} rule {f.rule_id} {f.rule}: {state}"
-            + (f" ({', '.join(str(a['seconds']) + ' s' for a in e['attempts'])})" if e["attempts"] else ""))
+            + (f" ({', '.join(str(a['seconds']) + ' s' for a in e['attempts'])})" if e["attempts"] else "")
+            + ("; actions copied from the rules" if e.get("actions") == "verbatim" else ""))
         for i, a in enumerate(e["attempts"]):
             if a["reasons"]:
                 out(f"     attempt {i + 1} rejected: {'; '.join(a['reasons'])}")
@@ -277,6 +314,7 @@ def evaluate(repo_path, model=None, out=print):
     out(f"    model answers accepted first time: {stats['first']}/{len(targets)} ({100 * stats['first'] / total:.0f}%)")
     out(f"    accepted after one retry:          {stats['retry']}/{len(targets)}")
     out(f"    fell back to the template:         {stats['template']}/{len(targets)}")
+    out(f"    actions copied verbatim (T-SQL or risky): {stats['verbatim']}/{len(targets)}")
     out(f"    contradictions in final output:    {stats['contradictions']}")
     out(f"    checker self-test: {stats['caught']}/{stats['perturbed']} deliberately wrong answers rejected")
     out(f"    time: {time.monotonic() - t_all:.0f} s")

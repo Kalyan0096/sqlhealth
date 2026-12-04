@@ -536,7 +536,7 @@ def blocking(ctx):
             and (h.get("open_transaction_count") or 0) > 0
         f = Finding(6, f"6:{h['session_id']}:{fmt(t0)}", f"session {h['session_id']}",
                     f"Session {h['session_id']} blocked {len(sessions)} sessions for up to "
-                    f"{max_wait / 1000:,.0f} s ({', '.join(waits)})" + (" while holding an open transaction" if idle else ""),
+                    f"{max_wait / 1000:,.0f} s" + (" while holding an open transaction" if idle else ""),
                     sev, status, t0, t1, active=ep["sids"][-1] == ctx.last_sid(),
                     objects=set(objs) | {f"wait:Lock"})
         f.evidence.append(f"Seen in {len(ep['sids'])} snapshots from {fmt(t0)} to {fmt(t1)}; the longest wait "
@@ -553,6 +553,8 @@ def blocking(ctx):
         if locked:
             f.objects.add(locked)
             f.title += f" on {locked}"
+        if waits:   # after the head blocker's part, so it reads as the victims' wait, not the blocker's
+            f.title += f"; the blocked sessions waited on {', '.join(waits)}"
         f.evidence.append(f"Blocked work: {', '.join(objs) or 'ad hoc statements'}; waiting on {res}"
                           + (f" = {locked}" if locked else "") + ".")
         qs = defaultdict(float)

@@ -40,13 +40,51 @@ def good(f):
 
 def test_good_answer_is_accepted(lab):
     _, _, num, by_key, f = lab
-    e = explain.explain(f, num, by_key, Fake(good(f)))
-    assert e["source"] == "model" and len(e["attempts"]) == 1 and e["text"] == good(f)
+    m = Fake(good(f))
+    e = explain.explain(f, num, by_key, m)
+    assert e["source"] == "model" and len(e["attempts"]) == 1
+    # rule 2 recommends T-SQL (OPTIMIZE FOR / RECOMPILE), so the actions are the rules' own words
+    assert e["actions"] == "verbatim" and e["text"]["what_to_do"] == explain.fixed_actions(f)
+    assert e["text"]["what_happened"] == good(f)["what_happened"]
+    assert "what_to_do" not in m.calls[0][0]["content"]          # the model is not asked for actions
+
+
+def test_risky_actions_keep_their_conditions(lab):
+    _, fs, num, by_key, _ = lab
+    risky = [f for f in fs if f.status == "new" and explain.fixed_actions(f)]
+    assert risky
+    for f in risky:
+        e = explain.explain(f, num, by_key, Fake({"what_happened": f.title, "why_it_matters": explain.why(f),
+                                                  "what_to_do": "Just drop it."}))
+        assert e["text"]["what_to_do"] == explain.fixed_actions(f)   # the model's version is ignored
+        for r in f.recommendation:
+            assert r.strip() in e["text"]["what_to_do"]
+
+
+def test_plain_actions_are_still_written_by_the_model(lab):
+    _, fs, num, by_key, _ = lab
+    f = next(f for f in fs if f.status == "new" and f.recommendation and not explain.fixed_actions(f))
+    e = explain.explain(f, num, by_key, Fake({"what_happened": f.title, "why_it_matters": explain.why(f),
+                                              "what_to_do": "Look at the related findings first."}))
+    assert e["actions"] == "model" and e["text"]["what_to_do"] == "Look at the related findings first."
+
+
+def test_fragmentation_gets_its_own_why(lab):
+    _, fs, num, by_key, _ = lab
+    f = next(f for f in fs if f.key.startswith("8:frag:"))
+    assert "range scans" in explain.facts(f, num, by_key) and "do not help reads" not in explain.facts(f, num, by_key)
+
+
+def test_blocking_title_puts_the_wait_on_the_blocked_sessions(lab):
+    _, fs, *_ = lab
+    for f in (f for f in fs if f.rule_id == 6):
+        head, _, waits = f.title.partition("; the blocked sessions waited on ")
+        assert waits.startswith("LCK_") and "LCK_" not in head
 
 
 def test_bad_then_good_uses_the_retry_with_reasons(lab):
     _, _, num, by_key, f = lab
-    bad = dict(good(f), what_to_do="Restart SQL Server.")
+    bad = dict(good(f), why_it_matters="You should restart SQL Server.")
     m = Fake(bad, good(f))
     e = explain.explain(f, num, by_key, m)
     assert e["source"] == "model" and len(e["attempts"]) == 2
