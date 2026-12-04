@@ -1,0 +1,33 @@
+Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 18 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+
+--- 3. Kernel trace (strace: every connect/sendto/sendmsg of every thread, incl. the driver's C code)
+  kernel trace: collector loop, whole run (30 min)
+    internet  127.0.0.1:1433                   31 call(s)  allowed
+    local     "/var/run/nscd/socket"            3 call(s)  (Unix socket on this machine, not network)
+    other address families: 31 call(s)
+    result: PASS
+  kernel trace: collector final snapshot
+    internet  127.0.0.1:1433                    1 call(s)  allowed
+    local     "/var/run/nscd/socket"            3 call(s)  (Unix socket on this machine, not network)
+    other address families: 1 call(s)
+    result: PASS
+  kernel trace of: python -m analyzer /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite --html /tmp/report_traced.html (exit 0)
+    no network calls at all
+    result: PASS
+  kernel trace of: python -m collector.trustpack build /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite (exit 1)
+    no network calls at all
+    result: PASS

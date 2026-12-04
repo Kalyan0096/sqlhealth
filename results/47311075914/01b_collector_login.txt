@@ -1,0 +1,88 @@
+Changed database context to 'master'.
+Changed database context to 'WideWorldImporters'.
+Changed database context to 'WideWorldImporters'.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+scope name as_sa as_collector result widened err
+----- ---- ----- ------------ ------ ------- ---
+database query_store_query 428 428 OK NULL NULL
+database query_store_plan 543 543 OK NULL NULL
+database query_store_runtime_stats 772 772 OK NULL NULL
+database query_store_wait_stats 48 48 OK NULL NULL
+database dm_db_partition_stats 390 390 OK NULL NULL
+database stats_meta (STATS_DATE) 202 202 OK NULL NULL
+database sysindexes.rowmodctr 294 294 OK NULL NULL
+database objects (OBJECT_DEFINITION) 51 51 OK NULL NULL
+database dm_db_index_physical_stats 222 222 OK NULL NULL
+server dm_db_index_usage_stats 11 11 OK NULL NULL
+server dm_db_missing_index_details 0 0 OK NULL NULL
+server dm_os_wait_stats 1420 1420 OK NULL NULL
+server dm_exec_sessions 64 64 OK NULL NULL
+server dm_exec_connections 1 1 OK NULL NULL
+scope permission_name state_desc
+----- --------------- ----------
+db:WideWorldImporters DELETE ON Application DENY
+db:WideWorldImporters DELETE ON DataLoadSimulation DENY
+db:WideWorldImporters DELETE ON dbo DENY
+db:WideWorldImporters DELETE ON Integration DENY
+db:WideWorldImporters DELETE ON Lab DENY
+db:WideWorldImporters DELETE ON PowerBI DENY
+db:WideWorldImporters DELETE ON Purchasing DENY
+db:WideWorldImporters DELETE ON Reports DENY
+db:WideWorldImporters DELETE ON Sales DENY
+db:WideWorldImporters DELETE ON Sequences DENY
+db:WideWorldImporters DELETE ON Warehouse DENY
+db:WideWorldImporters DELETE ON Website DENY
+db:WideWorldImporters EXECUTE ON Application DENY
+db:WideWorldImporters EXECUTE ON DataLoadSimulation DENY
+db:WideWorldImporters EXECUTE ON dbo DENY
+db:WideWorldImporters EXECUTE ON Integration DENY
+db:WideWorldImporters EXECUTE ON Lab DENY
+db:WideWorldImporters EXECUTE ON PowerBI DENY
+db:WideWorldImporters EXECUTE ON Purchasing DENY
+db:WideWorldImporters EXECUTE ON Reports DENY
+db:WideWorldImporters EXECUTE ON Sales DENY
+db:WideWorldImporters EXECUTE ON Sequences DENY
+db:WideWorldImporters EXECUTE ON Warehouse DENY
+db:WideWorldImporters EXECUTE ON Website DENY
+db:WideWorldImporters INSERT ON Application DENY
+db:WideWorldImporters INSERT ON DataLoadSimulation DENY
+db:WideWorldImporters INSERT ON dbo DENY
+db:WideWorldImporters INSERT ON Integration DENY
+db:WideWorldImporters INSERT ON Lab DENY
+db:WideWorldImporters INSERT ON PowerBI DENY
+db:WideWorldImporters INSERT ON Purchasing DENY
+db:WideWorldImporters INSERT ON Reports DENY
+db:WideWorldImporters INSERT ON Sales DENY
+db:WideWorldImporters INSERT ON Sequences DENY
+db:WideWorldImporters INSERT ON Warehouse DENY
+db:WideWorldImporters INSERT ON Website DENY
+db:WideWorldImporters SELECT ON Application DENY
+db:WideWorldImporters SELECT ON DataLoadSimulation DENY
+db:WideWorldImporters SELECT ON dbo DENY
+db:WideWorldImporters SELECT ON Integration DENY
+db:WideWorldImporters SELECT ON Lab DENY
+db:WideWorldImporters SELECT ON PowerBI DENY
+db:WideWorldImporters SELECT ON Purchasing DENY
+db:WideWorldImporters SELECT ON Reports DENY
+db:WideWorldImporters SELECT ON Sales DENY
+db:WideWorldImporters SELECT ON Sequences DENY
+db:WideWorldImporters SELECT ON Warehouse DENY
+db:WideWorldImporters SELECT ON Website DENY
+db:WideWorldImporters UPDATE ON Application DENY
+db:WideWorldImporters UPDATE ON DataLoadSimulation DENY
+db:WideWorldImporters UPDATE ON dbo DENY
+db:WideWorldImporters UPDATE ON Integration DENY
+db:WideWorldImporters UPDATE ON Lab DENY
+db:WideWorldImporters UPDATE ON PowerBI DENY
+db:WideWorldImporters UPDATE ON Purchasing DENY
+db:WideWorldImporters UPDATE ON Reports DENY
+db:WideWorldImporters UPDATE ON Sales DENY
+db:WideWorldImporters UPDATE ON Sequences DENY
+db:WideWorldImporters UPDATE ON Warehouse DENY
+db:WideWorldImporters UPDATE ON Website DENY
+db:WideWorldImporters CONNECT GRANT
+db:WideWorldImporters VIEW DATABASE PERFORMANCE STATE GRANT
+db:WideWorldImporters VIEW DEFINITION GRANT
+server CONNECT SQL GRANT
+server VIEW SERVER PERFORMANCE STATE GRANT

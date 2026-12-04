@@ -1,0 +1,86 @@
+Changed database context to 'master'.
+Configuration option 'max server memory (MB)' changed from 2147483647 to 2048. Run the RECONFIGURE statement to install.
+
+(1 rows affected)
+status at_utc
+------ ------
+f9 injected 2026-12-04 10:17:06.8409914
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f1 injected 2026-12-04 10:17:06.9230073
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+Object 'Lab.usp_GetOrdersByCustomer' was successfully marked for recompilation.
+Orders Total AnyNote
+------ ----- -------
+400000 198996000.00 synthetic                                                                                                                                                                                               
+
+(1 rows affected)
+status at_utc
+------ ------
+f2 injected 2026-12-04 10:17:07.4856366
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(300000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f3 injected 2026-12-04 10:17:08.7611148
+
+(1 rows affected)
+Blocking session started for 3 minutes, 3 victim sessions for 4, 1 canary victim (logs/f4_blocking*.log)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f5 injected 2026-12-04 10:17:09.0485647
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f6 injected 2026-12-04 10:17:09.2310295
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f7 injected 2026-12-04 10:17:10.1771198
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(100000 rows affected)
+
+(1 rows affected)
+status at_utc
+------ ------
+f8 injected 2026-12-04 10:17:11.6719126
+
+(1 rows affected)
+Changed database context to 'WideWorldImporters'.
+
+(1 rows affected)
+status at_utc
+------ ------
+f10 injected 2026-12-04 10:17:11.9388575
+
+(1 rows affected)

@@ -1,0 +1,9 @@
+Audit log: 34 entries, 2026-12-04 09:57:06 to 2026-12-04 10:28:13 UTC
+  chain: intact, last hash b38fa205045db186b30e3f54a7d7da26bf729ee4f3eda87aca0f2a0b1d32ede3
+  events: collector_start 2, snapshot 32
+  server endpoints contacted: 127.0.0.1:1433
+  statements sent: 1,074 (blocking 32, db_info 32, db_scoped_config 32, index_frag 9, indexes 32, missing_indexes 32, objects 32, partition_stats 32, privilege_guard 32, qs_intervals 32, qs_plans 32, qs_queries 32, qs_runtime_stats 32, qs_wait_stats 32, server_config 32, server_info 32, session_setup 32, stats_meta 32, stats_props_probe 32, use 425, version_query 32, wait_stats 32)
+  statements not in the manifest: 0
+  manifest fingerprint matches this collector's manifest.py: yes
+  privilege guard failures: 0
+  result: PASS

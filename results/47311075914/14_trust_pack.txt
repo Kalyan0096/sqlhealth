@@ -1,0 +1,6 @@
+  Least privilege                PASS
+  Only listed statements         PASS
+  Audit log intact               PASS
+  No literals or values stored   PASS
+  No egress                      PASS
+  trust pack: PASS
