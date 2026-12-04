@@ -1,0 +1,182 @@
+M4 collector report: /home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite
+
+--- 1. Snapshots
+  snapshots  first_utc            last_utc             login          version      failed_queries
+  32         2026-12-04 03:38:16  2026-12-04 04:09:20  shi_collector  16.0.4325.4  0             
+
+--- 2. Query runs by status
+  query_name         status  runs  rows_written  avg_ms  sample_error
+  blocking           ok      32    15            3                   
+  db_info            ok      32    32            4                   
+  db_scoped_config   ok      32    1088          3                   
+  indexes            ok      32    4916          102                 
+  missing_indexes    ok      32    56            4                   
+  partition_stats    ok      32    4852          15                  
+  qs_intervals       ok      32    138           6                   
+  qs_plans           ok      32    7072          263                 
+  qs_queries         ok      32    6741          52                  
+  qs_runtime_stats   ok      32    9500          28                  
+  qs_wait_stats      ok      32    2488          13                  
+  server_config      ok      32    3104          2                   
+  server_info        ok      32    32            1                   
+  stats_meta         ok      32    7200          115                 
+  stats_props_probe  ok      32    0             14                  
+  wait_stats         ok      32    4301          3                   
+
+--- 3. Repository size by table
+  table_name        rows_
+  blocking          15   
+  db_info           32   
+  db_scoped_config  1088 
+  indexes           4916 
+  lab_fault_log     4    
+  missing_indexes   56   
+  partition_stats   4852 
+  qs_intervals      21   
+  qs_plans          882  
+  qs_queries        758  
+  qs_runtime_stats  1211 
+  qs_wait_stats     163  
+  query_runs        512  
+  server_config     3104 
+  server_info       32   
+  snapshots         32   
+  stats_meta        7200 
+  wait_stats        4301 
+
+--- 4. Lab ground truth (Lab.FaultLog, exported by sa)
+  fault              action  at_utc             
+  f1_missing_index   inject  2026-12-04 03:58:16
+  f2_param_sniffing  inject  2026-12-04 03:58:17
+  f3_stale_stats     inject  2026-12-04 03:58:19
+  f4_blocking        inject  2026-12-04 03:58:19
+
+--- 5. Lab procs per Query Store interval and plan (M5 input)
+  proc                       interval_utc         plan_id  shape             execs  avg_reads  avg_ms
+  usp_EventsByType           2026-12-04 03:35:00  601      2bdc395afe7216b1  1676   3,084.0    16.5  
+  usp_EventsByType           2026-12-04 03:35:00  606      576b648bcaa80e06  189    2.0        0.1   
+  usp_EventsByType           2026-12-04 03:40:00  601      2bdc395afe7216b1  4856   3,084.0    16.4  
+  usp_EventsByType           2026-12-04 03:40:00  606      576b648bcaa80e06  559    2.0        0.1   
+  usp_EventsByType           2026-12-04 03:45:00  601      2bdc395afe7216b1  4774   3,084.0    16.4  
+  usp_EventsByType           2026-12-04 03:45:00  606      576b648bcaa80e06  541    2.0        0.1   
+  usp_EventsByType           2026-12-04 03:50:00  601      2bdc395afe7216b1  4754   3,084.0    16.4  
+  usp_EventsByType           2026-12-04 03:50:00  606      576b648bcaa80e06  571    2.0        0.1   
+  usp_EventsByType           2026-12-04 03:55:00  601      2bdc395afe7216b1  3205   3,084.0    16.6  
+  usp_EventsByType           2026-12-04 03:55:00  606      576b648bcaa80e06  322    2.0        0.1   
+  usp_EventsByType           2026-12-04 03:55:00  822      576b648bcaa80e06  1      956,801.0  472.0 
+  usp_EventsByType           2026-12-04 03:55:00  823      912601e6794b61b3  5      8,102.0    56.4  
+  usp_EventsByType           2026-12-04 04:00:00  822      576b648bcaa80e06  208    956,801.0  733.1 
+  usp_EventsByType           2026-12-04 04:00:00  823      912601e6794b61b3  2032   8,102.0    29.3  
+  usp_EventsByType           2026-12-04 04:05:00  822      576b648bcaa80e06  199    956,801.0  783.6 
+  usp_EventsByType           2026-12-04 04:05:00  823      912601e6794b61b3  1742   8,102.0    29.0  
+  usp_GetOrdersByCustomer    2026-12-04 03:35:00  598      73a6b292ba6b305f  3000   99.0       0.2   
+  usp_GetOrdersByCustomer    2026-12-04 03:40:00  598      73a6b292ba6b305f  8732   98.4       0.2   
+  usp_GetOrdersByCustomer    2026-12-04 03:45:00  598      73a6b292ba6b305f  8583   99.9       0.2   
+  usp_GetOrdersByCustomer    2026-12-04 03:50:00  598      73a6b292ba6b305f  8783   98.1       0.2   
+  usp_GetOrdersByCustomer    2026-12-04 03:55:00  598      73a6b292ba6b305f  5647   98.3       0.2   
+  usp_GetOrdersByCustomer    2026-12-04 03:55:00  820      36605d5673d1dc1d  14     29,652.0   82.5  
+  usp_GetOrdersByCustomer    2026-12-04 04:00:00  820      36605d5673d1dc1d  3555   29,652.0   243.3 
+  usp_GetOrdersByCustomer    2026-12-04 04:05:00  820      36605d5673d1dc1d  3164   29,652.0   41.1  
+  usp_SalesOrdersByCustomer  2026-12-04 03:35:00  599      903068b492b81723  1906   222.4      0.3   
+  usp_SalesOrdersByCustomer  2026-12-04 03:40:00  599      903068b492b81723  5349   226.7      0.2   
+  usp_SalesOrdersByCustomer  2026-12-04 03:45:00  599      903068b492b81723  5561   222.0      0.2   
+  usp_SalesOrdersByCustomer  2026-12-04 03:50:00  599      903068b492b81723  5420   220.0      0.2   
+  usp_SalesOrdersByCustomer  2026-12-04 03:55:00  599      903068b492b81723  3504   223.5      0.2   
+  usp_SalesOrdersByCustomer  2026-12-04 03:55:00  819      59e18acfbe510179  12     692.0      15.9  
+  usp_SalesOrdersByCustomer  2026-12-04 04:00:00  819      59e18acfbe510179  2394   692.0      10.2  
+  usp_SalesOrdersByCustomer  2026-12-04 04:05:00  819      59e18acfbe510179  1923   692.0      10.0  
+  usp_TouchOrder             2026-12-04 03:35:00  604      feb83c18e71eeb22  699    3.0        0.0   
+  usp_TouchOrder             2026-12-04 03:40:00  604      feb83c18e71eeb22  2163   3.0        0.0   
+  usp_TouchOrder             2026-12-04 03:45:00  604      feb83c18e71eeb22  2220   3.0        0.0   
+  usp_TouchOrder             2026-12-04 03:50:00  604      feb83c18e71eeb22  2153   3.0        0.0   
+  usp_TouchOrder             2026-12-04 03:55:00  604      feb83c18e71eeb22  1479   3.0        0.0   
+  usp_TouchOrder             2026-12-04 04:00:00  604      feb83c18e71eeb22  859    3.0        0.1   
+  usp_TouchOrder             2026-12-04 04:05:00  604      feb83c18e71eeb22  748    3.0        0.1   
+
+=== Fault evidence (each should show rows)
+
+--- f1 missing index: index list for Sales.Orders, first vs last snapshot
+  snapshot_id  index_name                           key_columns        
+  1            FK_Sales_Orders_ContactPersonID      ContactPersonID    
+  1            FK_Sales_Orders_CustomerID           CustomerID         
+  1            FK_Sales_Orders_PickedByPersonID     PickedByPersonID   
+  1            FK_Sales_Orders_SalespersonPersonID  SalespersonPersonID
+  1            PK_Sales_Orders                      OrderID            
+  32           FK_Sales_Orders_ContactPersonID      ContactPersonID    
+  32           FK_Sales_Orders_PickedByPersonID     PickedByPersonID   
+  32           FK_Sales_Orders_SalespersonPersonID  SalespersonPersonID
+  32           PK_Sales_Orders                      OrderID            
+
+--- f1 missing index: DMV suggestions on Sales.Orders (latest snapshot)
+  equality_columns  inequality_columns  included_columns  user_seeks  user_scans  impact
+  [CustomerID]                          [OrderDate]       4329        0           99.4  
+
+--- f1/f2: plans whose XML carries a missing-index hint
+  object_name                plan_id  missing_indexes                                               operators                                                   
+  usp_EventsByType           601      [{"impact": 98.893, "table": "Lab.Events", "equality": ["Eve  Compute Scalar > Stream Aggregate > Clustered Index Scan(Lab
+  usp_SalesOrdersByCustomer  819      [{"impact": 99.3591, "table": "Sales.Orders", "equality": ["  Compute Scalar > Stream Aggregate > Clustered Index Scan(Sal
+  usp_GetOrdersByCustomer    820      [{"impact": 99.323, "table": "Lab.OrdersSkew", "equality": [  Compute Scalar > Stream Aggregate > Parallelism > Compute Sc
+  usp_EventsByType           823      [{"impact": 98.4675, "table": "Lab.Events", "equality": ["Ev  Compute Scalar > Stream Aggregate > Parallelism > Stream Agg
+
+--- f2 parameter sniffing: plans per Lab proc
+  object_name                plans  shapes  shape_summary                    parameter_names
+  usp_EventsByType           4      3       1 scans/0 seeks,0 scans/2 seeks                 
+  usp_GetOrdersByCustomer    2      2       0 scans/2 seeks,1 scans/0 seeks  @CustomerID    
+  usp_SalesOrdersByCustomer  2      2       0 scans/2 seeks,1 scans/0 seeks  @CustomerID    
+  usp_TouchOrder             1      1       0 scans/0 seeks                  @OrderID       
+
+--- f3 stale stats: Lab.Events statistics, first vs last snapshot
+  snapshot_id  stats_name                    no_recompute  last_updated                modification_counter  table_rows
+  1            PK__Events__7944C870644CEF7A  1             2026-12-04 03:38:14.757000  0                     200000    
+  1            IX_Events_Type                1             2026-12-04 03:38:14.843000  0                     200000    
+  32           PK__Events__7944C870644CEF7A  1             2026-12-04 03:38:14.757000  300000                500000    
+  32           IX_Events_Type                1             2026-12-04 03:38:14.843000  300000                500000    
+
+--- f3: dm_db_stats_properties as the collector (expected 0 rows or denied)
+  status  runs  rows_returned
+  ok      32    0            
+
+--- f4 blocking: live blocking captured by snapshots
+  snapshot_id  started_at_utc       session_id  blocking_session_id  is_blocker  wait_type  wait_time_ms  object_name                  stmt                                                       
+  21           2026-12-04 03:58:27  67          94                   1           LCK_M_IS   7866          Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  21           2026-12-04 03:58:27  94          0                    1           WAITFOR    7901                                       WAITFOR DELAY '?';                                         
+  21           2026-12-04 03:58:27  65          67                   0           LCK_M_IS   7486          Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  21           2026-12-04 03:58:27  66          67                   0           LCK_M_IS   7790          Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  21           2026-12-04 03:58:27  68          67                   0           LCK_M_IS   7793          Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  22           2026-12-04 03:59:27  67          94                   1           LCK_M_IS   68497         Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  22           2026-12-04 03:59:27  94          0                    1           WAITFOR    68533                                      WAITFOR DELAY '?';                                         
+  22           2026-12-04 03:59:27  65          67                   0           LCK_M_IS   68117         Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  22           2026-12-04 03:59:27  66          67                   0           LCK_M_IS   68421         Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  22           2026-12-04 03:59:27  68          67                   0           LCK_M_IS   68425         Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  23           2026-12-04 04:00:28  67          94                   1           LCK_M_IS   129063        Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  23           2026-12-04 04:00:28  94          0                    1           WAITFOR    129099                                     WAITFOR DELAY '?';                                         
+  23           2026-12-04 04:00:28  65          67                   0           LCK_M_IS   128683        Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  23           2026-12-04 04:00:28  66          67                   0           LCK_M_IS   128987        Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+  23           2026-12-04 04:00:28  68          67                   0           LCK_M_IS   128990        Lab.usp_GetOrdersByCustomer  SELECT COUNT(*) AS Orders, SUM(Amount) AS Total, MAX(Notes)
+
+--- f4: Query Store Lock waits per interval
+  interval_utc         object_name              lock_wait_ms
+  2026-12-04 03:40:00                           5           
+  2026-12-04 03:55:00                           9           
+  2026-12-04 04:00:00                           33          
+  2026-12-04 04:00:00  usp_GetOrdersByCustomer  719841      
+  2026-12-04 04:05:00                           8           
+  2026-12-04 04:05:00  usp_GetOrdersByCustomer  554         
+
+--- f4: server LCK_M_* wait growth, first to last snapshot
+  wait_type    wait_ms_delta  waits_delta
+  LCK_M_IS     727195         8          
+  LCK_M_S      1084           178        
+  LCK_M_X      98             49         
+  LCK_M_SCH_M  16             3          
+
+--- Privacy check: redacted query text sample (no literal values should appear)
+  object_name                                      query_text                                                  
+  CreateRoleIfNonexistent                          IF NOT EXISTS (SELECT ? FROM sys.database_principals WHERE n
+  DeactivateTemporalTablesBeforeDataLoad           IF EXISTS (SELECT ? FROM sys.procedures WHERE name = '?')   
+  DeactivateTemporalTablesBeforeDataLoad           IF NOT EXISTS (SELECT ? FROM sys.tables WHERE name = @TableN
+  ReactivateTemporalTablesAfterDataLoad            IF EXISTS (SELECT ? FROM sys.procedures WHERE name = '?')   
+  ReseedSequenceBeyondTableValues                  (@SequenceName nvarchar(?),@CurrentSequenceMaximumValue bigi
+  Configuration_ApplyDataLoadSimulationProcedures  IF NOT EXISTS (SELECT ? FROM sys.objects WHERE name = '?' AN
+  Configuration_ApplyDataLoadSimulationProcedures  IF NOT EXISTS (SELECT ? FROM sys.procedures WHERE SCHEMA_NAM
+  Configuration_ApplyDataLoadSimulationProcedures  IF NOT EXISTS (SELECT ? FROM sys.procedures WHERE SCHEMA_NAM
