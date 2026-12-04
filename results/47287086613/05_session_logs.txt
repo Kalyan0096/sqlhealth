@@ -1,0 +1,39 @@
+==> logs/workload_1.log <==
+calls_made
+----------
+16049
+
+==> logs/workload_2.log <==
+calls_made
+----------
+16210
+
+==> logs/workload_3.log <==
+calls_made
+----------
+22409
+
+==> logs/workload_4.log <==
+calls_made
+----------
+16616
+
+==> logs/f4_blocking.log <==
+f4 released 2026-12-04 07:34:58.3286286
+
+(1 rows affected)
+
+==> logs/f4_blocking_victim_1.log <==
+victim_calls
+------------
+306
+
+==> logs/f4_blocking_victim_2.log <==
+victim_calls
+------------
+306
+
+==> logs/f4_blocking_victim_3.log <==
+victim_calls
+------------
+295
