@@ -47,6 +47,7 @@ def append(db, at_utc, event, detail):
 def allowed_statements():
     """hash -> name for every statement the collector may send (USE [db] is recorded by name)."""
     out = {sha(q.sql): q.name for q in manifest.QUERIES}
+    out.update({sha(q.sql13): q.name for q in manifest.QUERIES if q.sql13})   # SQL Server 2016 variants
     out[sha(manifest.PRIVILEGE_GUARD)] = "privilege_guard"
     out[sha(manifest.SESSION_SETUP)] = "session_setup"
     out[sha(manifest.VERSION_QUERY)] = "version_query"

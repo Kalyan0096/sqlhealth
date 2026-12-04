@@ -68,6 +68,9 @@ INSERT @checks (scope, name, q) VALUES
  ('server',   'dm_os_wait_stats',          N'SELECT @c = COUNT_BIG(*) FROM sys.dm_os_wait_stats'),
  ('server',   'dm_exec_sessions',          N'SELECT @c = COUNT_BIG(*) FROM sys.dm_exec_sessions'),
  ('server',   'dm_exec_connections',       N'SELECT @c = COUNT_BIG(*) FROM sys.dm_exec_connections');
+-- sys.query_store_wait_stats exists from SQL Server 2017; the collector skips it on 2016.
+IF CAST(SERVERPROPERTY('ProductMajorVersion') AS int) < 14
+    DELETE @checks WHERE name = 'query_store_wait_stats';
 
 DECLARE @round int = 1, @id int, @q nvarchar(max), @c1 bigint, @c2 bigint, @e nvarchar(400);
 WHILE @round <= 2

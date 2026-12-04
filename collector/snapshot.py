@@ -21,7 +21,7 @@ from . import audit, egress, manifest
 from .privacy import TRANSFORMS, redact_error
 from .repository import Repository, to_sqlite
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 SINCE_OVERLAP = dt.timedelta(minutes=20)   # re-read the last few Query Store intervals
 EPOCH = "1900-01-01 00:00:00"
 
@@ -142,7 +142,7 @@ def collect(repo, label, allow_privileged=False):
             try:
                 if db:
                     use(cur, db)
-                rows = run(cur, q.sql, {"since": since} if q.incremental else None)
+                rows = run(cur, q.sql_for(major), {"since": since} if q.incremental else None)
                 if q.transform:
                     rows = [TRANSFORMS[q.transform](r) for r in rows]
                 n = repo.write(q.name, rows, sid, database=db, key=q.key)
@@ -317,7 +317,7 @@ def cmd_probe(a):
             try:
                 if db:
                     use(cur, db)
-                rows = run(cur, q.sql, {"since": EPOCH} if q.incremental else None)
+                rows = run(cur, q.sql_for(major), {"since": EPOCH} if q.incremental else None)
                 extra = ""
                 if q.name == "stats_meta":
                     extra = (f"last_updated non-null {sum(r['last_updated'] is not None for r in rows)}/{len(rows)}, "

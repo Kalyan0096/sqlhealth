@@ -175,3 +175,16 @@ def test_connection_errors_are_plain_and_rejected_logins_are_final(code, final, 
     e = snapshot.connect_error(_DriverError(code, b"Login failed for user 'shi_collector'. (10.1.2.3)"))
     assert e.final is final and words in str(e)
     assert "shi_collector" not in str(e) and "10.1.2.3" not in str(e)     # it is logged: no names or addresses
+
+
+def test_sql_server_2016_variants():
+    """2016 (major 13) lacks STRING_AGG and avg_tempdb_space_used; the collector must not send them there."""
+    from collector import audit
+    for q in manifest.QUERIES:
+        if q.min_major <= 13:
+            assert "STRING_AGG" not in q.sql_for(13).upper(), q.name
+            assert "avg_tempdb_space_used" not in q.sql_for(13), q.name
+    rs = next(q for q in manifest.QUERIES if q.name == "qs_runtime_stats")
+    assert "avg_tempdb_space_used" in rs.sql_for(16) and rs.sql_for(14) == rs.sql
+    allowed = audit.allowed_statements()
+    assert audit.sha(rs.sql13) in allowed and audit.sha(rs.sql) in allowed      # both audited as listed

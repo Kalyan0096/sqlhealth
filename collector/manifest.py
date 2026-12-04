@@ -18,16 +18,20 @@ def utc(col: str) -> str:
 
 
 def cols_of(object_col: str, id_col: str, kind: str) -> str:
-    """Comma-separated column names of an index or statistics object (names only, no data)."""
+    """Comma-separated column names of an index or statistics object (names only, no data).
+
+    FOR XML PATH rather than STRING_AGG, which needs SQL Server 2017; TYPE + value() keeps
+    names containing & or < intact. Same output on every version."""
     if kind == "index":
-        return (f"(SELECT STRING_AGG(c.name, ',') WITHIN GROUP (ORDER BY ic.key_ordinal) "
-                f"FROM sys.index_columns ic JOIN sys.columns c ON c.object_id = ic.object_id "
-                f"AND c.column_id = ic.column_id WHERE ic.object_id = {object_col} "
-                f"AND ic.index_id = {id_col} AND ic.is_included_column = 0 AND ic.key_ordinal > 0)")
-    return (f"(SELECT STRING_AGG(c.name, ',') WITHIN GROUP (ORDER BY sc.stats_column_id) "
-            f"FROM sys.stats_columns sc JOIN sys.columns c ON c.object_id = sc.object_id "
-            f"AND c.column_id = sc.column_id WHERE sc.object_id = {object_col} "
-            f"AND sc.stats_id = {id_col})")
+        return (f"STUFF((SELECT ',' + c.name FROM sys.index_columns ic JOIN sys.columns c "
+                f"ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+                f"WHERE ic.object_id = {object_col} AND ic.index_id = {id_col} "
+                f"AND ic.is_included_column = 0 AND ic.key_ordinal > 0 ORDER BY ic.key_ordinal "
+                f"FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '')")
+    return (f"STUFF((SELECT ',' + c.name FROM sys.stats_columns sc JOIN sys.columns c "
+            f"ON c.object_id = sc.object_id AND c.column_id = sc.column_id "
+            f"WHERE sc.object_id = {object_col} AND sc.stats_id = {id_col} ORDER BY sc.stats_column_id "
+            f"FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, '')")
 
 
 USER_TABLE = "JOIN sys.objects o ON o.object_id = {col} AND o.type = 'U' AND o.is_ms_shipped = 0"
@@ -46,6 +50,10 @@ class Query:
     min_major: int = 13           # SQL Server 2016 = 13 (Query Store)
     every_minutes: int = 0        # >0: expensive query, run at most this often (SHI_SLOW_EVERY_MIN overrides)
     meta: bool = False            # slow-changing metadata: may run every SHI_META_EVERY_MIN (<= 5) minutes
+    sql13: str = ""               # variant for SQL Server 2016 (major 13), when `sql` uses a 2017+ column
+
+    def sql_for(self, major: int) -> str:
+        return self.sql13 if major == 13 and self.sql13 else self.sql
 
 
 QUERIES: list[Query] = [
@@ -319,3 +327,11 @@ META_QUERIES = {"indexes", "partition_stats", "stats_meta", "objects"}
 META_EVERY_MAX = 5
 for _q in QUERIES:
     _q.meta = _q.name in META_QUERIES
+
+
+# SQL Server 2016: sys.query_store_runtime_stats has no avg_tempdb_space_used (added in 2017).
+# The column is returned as NULL, so the tempdb-spill rule (7) cannot fire on 2016.
+for _q in QUERIES:
+    if _q.name == "qs_runtime_stats":
+        _q.sql13 = _q.sql.replace("rs.avg_tempdb_space_used", "CAST(NULL AS float)")
+        assert _q.sql13 != _q.sql

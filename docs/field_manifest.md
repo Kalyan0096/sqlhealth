@@ -1,6 +1,6 @@
 # Field manifest
 
-Generated from `collector/fields.py` and `collector/manifest.py` (collector 0.8.0). Do not edit by hand: `python -m collector.trustpack manifest > docs/field_manifest.md`.
+Generated from `collector/fields.py` and `collector/manifest.py` (collector 0.8.1). Do not edit by hand: `python -m collector.trustpack manifest > docs/field_manifest.md`.
 
 This is everything the collector writes to its local SQLite repository. Every column of every table is listed with the kind of value it holds; `python -m collector.scan` checks each stored value against its kind and fails on any column that is not listed here.
 
