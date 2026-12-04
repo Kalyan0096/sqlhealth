@@ -49,6 +49,23 @@ class Repo:
         sql = f'SELECT * FROM "{table}" WHERE snapshot_id IN ({ids}) {("AND " + where) if where else ""}'
         return [dict(r) for r in self.db.execute(sql, params)]
 
+    def last_collected(self, table, db):
+        """Latest snapshot inside the cut-off whose collection of `table` for `db` succeeded.
+
+        Metadata tables (indexes, stats_meta, partition_stats, objects) may be collected less often
+        than every snapshot (SHI_META_EVERY_MIN), so "the current state" is the latest collection,
+        not the last snapshot. Falls back to the last snapshot for repositories without query_runs."""
+        cache = self.__dict__.setdefault("_lc_cache", {})
+        if (table, db) not in cache:
+            sid = None
+            if "query_runs" in self.tables:
+                ids = ",".join(str(s) for s in self.snap_time) or "-1"
+                r = self.db.execute(f"SELECT MAX(snapshot_id) FROM query_runs WHERE query_name = ? AND status = 'ok' "
+                                    f"AND database_name IS ? AND snapshot_id IN ({ids})", (table, db)).fetchone()
+                sid = r[0] if r else None
+            cache[(table, db)] = sid if sid is not None else (self.snap_ids[-1] if self.snap_ids else None)
+        return cache[(table, db)]
+
     def keyed_rows(self, table):
         """Rows of a keyed (upsert) Query Store table. Their snapshot_id is the LAST snapshot that
         touched them, so it can't be used for a cut-off; callers filter by interval end instead."""

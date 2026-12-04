@@ -21,7 +21,7 @@ from . import audit, egress, manifest
 from .privacy import TRANSFORMS, redact_error
 from .repository import Repository, to_sqlite
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 SINCE_OVERLAP = dt.timedelta(minutes=20)   # re-read the last few Query Store intervals
 EPOCH = "1900-01-01 00:00:00"
 
@@ -104,8 +104,9 @@ def collect(repo, label, allow_privileged=False):
     for q in manifest.QUERIES:
         if major < q.min_major:
             continue
-        if q.every_minutes:
-            every = float(os.environ.get("SHI_SLOW_EVERY_MIN", q.every_minutes))
+        every = (float(os.environ.get("SHI_SLOW_EVERY_MIN", q.every_minutes)) if q.every_minutes
+                 else meta_every() if q.meta else 0)
+        if every:
             last = repo.last_ok_run(q.name)
             if last and (now - last).total_seconds() < every * 60 - 30:
                 continue
@@ -158,6 +159,11 @@ def cmd_once(a):
     return 1 if failed else 0
 
 
+def repo_mb(path):
+    """Size of the repository on disk, including SQLite's write-ahead log."""
+    return sum(os.path.getsize(p) for p in (path, path + "-wal", path + "-journal") if os.path.exists(p)) / 1e6
+
+
 def cmd_loop(a):
     repo = Repository(a.repo)
     start(repo, "loop")
@@ -167,11 +173,16 @@ def cmd_loop(a):
         t0 = time.monotonic()
         try:
             sid, ok, failed = collect(repo, a.label, a.allow_privileged)
-            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot {sid}: {ok} ok, {failed} failed", flush=True)
+            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot {sid}: {ok} ok, {failed} failed, "
+                  f"repository {repo_mb(a.repo):,.1f} MB", flush=True)
         except PrivilegeError:
             raise
         except Exception as e:
             print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot failed: {redact_error(e)}", flush=True)
+        if a.max_mb and repo_mb(a.repo) >= a.max_mb:
+            repo.close()
+            print(f"repository reached {repo_mb(a.repo):,.1f} MB (limit --max-mb {a.max_mb}); stopping", flush=True)
+            return 3
         while time.monotonic() - t0 < a.every:
             if stop and stop.exists():
                 repo.close()
@@ -302,6 +313,19 @@ def cmd_import_faults(a):
     return 0
 
 
+def meta_every():
+    """Minutes between metadata collections (SHI_META_EVERY_MIN; 0 or unset = every snapshot)."""
+    v = os.environ.get("SHI_META_EVERY_MIN", "").strip() or "0"
+    try:
+        m = float(v)
+    except ValueError:
+        sys.exit(f"SHI_META_EVERY_MIN must be a number of minutes, got {v!r}")
+    if not 0 <= m <= manifest.META_EVERY_MAX:
+        sys.exit(f"SHI_META_EVERY_MIN must be between 0 and {manifest.META_EVERY_MAX} "
+                 "(the analyzer needs to see index/statistics/code changes within minutes)")
+    return m
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="collector.snapshot")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -316,8 +340,12 @@ def main(argv=None):
             s.add_argument("--every", type=int, default=60, help="seconds between snapshots")
             s.add_argument("--max-minutes", type=int, default=120)
             s.add_argument("--stop-file")
+            s.add_argument("--max-mb", type=float, default=0,
+                           help="stop cleanly when the repository reaches this size (0 = no limit)")
     s = sub.add_parser("import-faults"); s.add_argument("--repo", required=True); s.add_argument("--file", required=True)
     a = ap.parse_args(argv)
+    if a.cmd in ("once", "loop"):
+        meta_every()                          # fail fast on a bad setting
     if a.cmd != "import-faults":
         egress.install_guard([endpoint()])   # Python-level sockets may reach SQL Server only
     return {"probe": cmd_probe, "once": cmd_once, "loop": cmd_loop,

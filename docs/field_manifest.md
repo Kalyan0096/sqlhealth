@@ -1,6 +1,6 @@
 # Field manifest
 
-Generated from `collector/fields.py` and `collector/manifest.py` (collector 0.7.0). Do not edit by hand: `python -m collector.trustpack manifest > docs/field_manifest.md`.
+Generated from `collector/fields.py` and `collector/manifest.py` (collector 0.8.0). Do not edit by hand: `python -m collector.trustpack manifest > docs/field_manifest.md`.
 
 This is everything the collector writes to its local SQLite repository. Every column of every table is listed with the kind of value it holds; `python -m collector.scan` checks each stored value against its kind and fails on any column that is not listed here.
 
@@ -230,7 +230,7 @@ Source: `sys.database_scoped_configurations`. Scope: database. Collected every s
 
 Index list with key column names and cumulative usage counters.
 
-Source: `sys.columns`, `sys.dm_db_index_usage_stats`, `sys.index_columns`, `sys.indexes`, `sys.objects`. Scope: database. Collected every snapshot; one copy per snapshot.
+Source: `sys.columns`, `sys.dm_db_index_usage_stats`, `sys.index_columns`, `sys.indexes`, `sys.objects`. Scope: database. Collected every snapshot, or every SHI_META_EVERY_MIN minutes (at most 5); one copy per snapshot.
 
 | Column | Kind |
 |---|---|
@@ -258,7 +258,7 @@ Source: `sys.columns`, `sys.dm_db_index_usage_stats`, `sys.index_columns`, `sys.
 
 Row and page counts per index (metadata, not rows).
 
-Source: `sys.dm_db_partition_stats`, `sys.objects`. Scope: database. Collected every snapshot; one copy per snapshot.
+Source: `sys.dm_db_partition_stats`, `sys.objects`. Scope: database. Collected every snapshot, or every SHI_META_EVERY_MIN minutes (at most 5); one copy per snapshot.
 
 | Column | Kind |
 |---|---|
@@ -297,7 +297,7 @@ Source: `sys.dm_db_missing_index_details`, `sys.dm_db_missing_index_group_stats`
 
 Statistics freshness from metadata: last update, modification counter, row counts.
 
-Source: `sys.columns`, `sys.dm_db_partition_stats`, `sys.objects`, `sys.stats`, `sys.stats_columns`, `sys.sysindexes`. Scope: database. Collected every snapshot; one copy per snapshot.
+Source: `sys.columns`, `sys.dm_db_partition_stats`, `sys.objects`, `sys.stats`, `sys.stats_columns`, `sys.sysindexes`. Scope: database. Collected every snapshot, or every SHI_META_EVERY_MIN minutes (at most 5); one copy per snapshot.
 
 | Column | Kind |
 |---|---|
@@ -339,7 +339,7 @@ Source: `sys.dm_db_stats_properties`, `sys.objects`, `sys.stats`. Scope: databas
 
 Object names, dates and a SHA-256 of each definition, to detect deploys and DDL.
 
-Source: `sys.objects`. Scope: database. Collected every snapshot; one copy per snapshot.
+Source: `sys.objects`. Scope: database. Collected every snapshot, or every SHI_META_EVERY_MIN minutes (at most 5); one copy per snapshot.
 
 | Column | Kind |
 |---|---|

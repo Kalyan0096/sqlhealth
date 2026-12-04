@@ -212,7 +212,7 @@ def missing_indexes(ctx):
         first, last = rows[0], rows[-1]
         eqc, inc_c, ineqc = _cols(eq), _cols(inc), _cols(ineq)
         lead = (eqc or ineqc or [None])[0]
-        idx_now = timeline.get((db, table), {}).get(ctx.last_sid(), {})
+        idx_now = timeline.get((db, table), {}).get(repo.last_collected("indexes", db), {})
         covered_by = [n for n, keys in idx_now.items() if keys and keys[0] == lead]
         dropped = [c for c in ctx.changes if c["db"] == db and c["table"] == table and c["kind"] == "dropped"
                    and c["keys"] and c["keys"][0] == lead]
@@ -470,7 +470,7 @@ def _regression_findings(ctx, db, qid, q, series, regressed, stale_by_table, mi_
                            f"({_shape(p)}) replaced plan {good[0] if good else '?'} ({_shape(g)}).")
         f2.evidence.append(f"No index, statistics or configuration change on {', '.join(sorted(tables))} "
                            "around that time, so the data and schema did not force the new plan.")
-        still = [n for t in tables for n in repo.index_timeline().get((db, t), {}).get(ctx.last_sid(), {})
+        still = [n for t in tables for n in repo.index_timeline().get((db, t), {}).get(repo.last_collected("indexes", db), {})
                  if any(n in (op or "") for op in [g.get("operators")])]
         if still:
             f2.evidence.append(f"The index the old plan used is still there ({', '.join(sorted(set(still)))}).")

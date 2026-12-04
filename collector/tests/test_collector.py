@@ -1,4 +1,5 @@
 """Offline tests (no SQL Server needed):  python -m pytest collector/tests -q"""
+import pytest
 import sqlite3
 
 from collector import manifest, privacy, snapshot
@@ -139,3 +140,26 @@ def test_plan_summary_records_implicit_conversion_column_only():
 def test_slow_queries_have_a_schedule():
     slow = {q.name: q.every_minutes for q in manifest.QUERIES if q.every_minutes}
     assert slow == {"index_frag": 15}
+
+
+@pytest.mark.parametrize("value,expect", [("", 0), ("0", 0), ("5", 5), ("2.5", 2.5)])
+def test_meta_every_accepts_0_to_5_minutes(monkeypatch, value, expect):
+    from collector import snapshot
+    monkeypatch.setenv("SHI_META_EVERY_MIN", value)
+    assert snapshot.meta_every() == expect
+
+
+@pytest.mark.parametrize("value", ["6", "-1", "ten"])
+def test_meta_every_refuses_values_the_analyzer_was_not_tested_with(monkeypatch, value):
+    from collector import snapshot
+    monkeypatch.setenv("SHI_META_EVERY_MIN", value)
+    with pytest.raises(SystemExit):
+        snapshot.meta_every()
+
+
+def test_meta_queries_exist_and_are_flagged():
+    from collector import manifest
+    names = {q.name for q in manifest.QUERIES}
+    assert manifest.META_QUERIES <= names
+    assert {q.name for q in manifest.QUERIES if q.meta} == manifest.META_QUERIES
+    assert not any(q.meta and q.every_minutes for q in manifest.QUERIES)

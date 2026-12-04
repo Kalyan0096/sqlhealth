@@ -243,12 +243,11 @@ def index_hygiene(ctx):
     for r in repo.rows("indexes"):
         if r.get("index_name"):
             series[(r["database_name"], f"{r['schema_name']}.{r['table_name']}", r["index_name"])].append(r)
-    last_sid = ctx.last_sid()
     out = []
     current = defaultdict(list)
     for k, rows in series.items():
         rows.sort(key=lambda r: r["snapshot_id"])
-        if rows[-1]["snapshot_id"] == last_sid:
+        if rows[-1]["snapshot_id"] == repo.last_collected("indexes", k[0]):   # index exists now
             current[(k[0], k[1])].append((k[2], rows))
 
     def keys(r):

@@ -45,6 +45,7 @@ class Query:
     note: str = ""
     min_major: int = 13           # SQL Server 2016 = 13 (Query Store)
     every_minutes: int = 0        # >0: expensive query, run at most this often (SHI_SLOW_EVERY_MIN overrides)
+    meta: bool = False            # slow-changing metadata: may run every SHI_META_EVERY_MIN (<= 5) minutes
 
 
 QUERIES: list[Query] = [
@@ -307,3 +308,14 @@ SELECT TOP (1) c.name AS name FROM sys.columns c
 WHERE c.object_id = OBJECT_ID(%s) AND c.is_identity = 0 AND c.is_computed = 0
   AND c.generated_always_type = 0 AND TYPE_NAME(c.system_type_id) <> 'timestamp'
 ORDER BY c.column_id"""
+
+
+# Metadata that changes slowly but is large on real estates (one row per index / statistic /
+# object per snapshot). SHI_META_EVERY_MIN lets a pilot collect it less often to keep the
+# repository small. Capped at META_EVERY_MAX: the analyzer links a regression to a stale-stats,
+# dropped-index or deploy cause only if it sees that cause within minutes (tested by thinning
+# the lab runs: every offset at 5 min keeps Gate 2 at 14/14, 0 FP; 10 min misses or misattributes).
+META_QUERIES = {"indexes", "partition_stats", "stats_meta", "objects"}
+META_EVERY_MAX = 5
+for _q in QUERIES:
+    _q.meta = _q.name in META_QUERIES

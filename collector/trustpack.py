@@ -76,7 +76,9 @@ def field_manifest_md():
         out.append(fields.TABLE_PURPOSE.get(t, ""))
         out.append("")
         if q:
-            freq = f"every {q.every_minutes} min" if q.every_minutes else "every snapshot"
+            freq = (f"every {q.every_minutes} min" if q.every_minutes else
+                    f"every snapshot, or every SHI_META_EVERY_MIN minutes (at most {manifest.META_EVERY_MAX})"
+                    if q.meta else "every snapshot")
             how = "upsert (latest version of each row)" if q.key else "one copy per snapshot"
             src = ", ".join(f"`{s}`" for s in _sources(q.sql)) or "-"
             out.append(f"Source: {src}. Scope: {q.scope}. Collected {freq}; {how}."
