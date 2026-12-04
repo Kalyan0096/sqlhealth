@@ -1,0 +1,4 @@
+SQL Health Intelligence: findings for D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+Window ? to ? UTC, 0 snapshots. 0 new finding(s), 0 standing.
+
+No findings.

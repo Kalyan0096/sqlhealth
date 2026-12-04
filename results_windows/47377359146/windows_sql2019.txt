@@ -1,0 +1,200 @@
+
+=== 16:40:02 Environment
+Python 3.12.10
+pymssql 2.3.4 | Windows-2025Server-10.0.26100-SP0
+sqlcmd: C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\SQLCMD.EXE
+sysadmin version
+-------- -------
+1 Microsoft SQL Server 2019 (RTM) - 15.0.2000.5 (X64) 
+	Sep 24 2019 13:48:23 
+	Copyright (C) 2019 Microsoft Corporation
+	Developer Edition (64-bit) on Windows Server 2025 Datacenter 10.0 <X64> (Build 26100: ) (Hypervisor)
+
+
+=== 16:40:02 TCP/IP on port 1433 (Developer and Express editions ship with it off; pymssql needs TCP)
+TCP/IP already listening on 1433
+
+=== 16:40:03 Test database (Query Store on) and workload
+Sql: D:\a\sqlhealth\sqlhealth\lab\windows_pilot_test.ps1:36
+Line |
+  36 |  Sql -i lab\windows\pilotdb.sql
+     |      ~~
+     | Parameter cannot be processed because the parameter name 'i' is ambiguous. Possible matches include:
+     | -InformationAction -InformationVariable.
+
+
+=== 16:40:03 README step 1: precheck.sql
+Sql: D:\a\sqlhealth\sqlhealth\lab\windows_pilot_test.ps1:47
+Line |
+  47 |  Sql -i pilot\sql\precheck.sql -W
+     |      ~~
+     | Parameter cannot be processed because the parameter name 'i' is ambiguous. Possible matches include:
+     | -InformationAction -InformationVariable.
+
+
+=== 16:40:04 README step 2: create the login (PowerShell loop as in the guide)
+Sql: D:\a\sqlhealth\sqlhealth\lab\windows_pilot_test.ps1:53
+Line |
+  53 |      Sql -v CollectorPassword="$pw" CollectorDb="$db" -i collector\sql …
+     |                                                       ~~
+     | Parameter cannot be processed because the parameter name 'i' is ambiguous. Possible matches include:
+     | -InformationAction -InformationVariable.
+
+
+=== 16:40:04 README step 4: pilot.env (written with a BOM, as Notepad on Windows PowerShell 5 does) and check
+Pilot folder: D:\a\sqlhealth\sqlhealth\pilot_data
+Server 127.0.0.1:1433, login shi_collector, databases PilotDb, metadata every 5 min
+
+1. Egress self-test (no connection other than SQL Server is possible)
+Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 19 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+
+2. Permission probe (proves the login cannot read or change data; runs every listed query once)
+Traceback (most recent call last):
+  File "src\\pymssql\\_pymssql.pyx", line 650, in pymssql._pymssql.connect
+  File "src\\pymssql\\_mssql.pyx", line 2158, in pymssql._mssql.connect
+  File "src\\pymssql\\_mssql.pyx", line 712, in pymssql._mssql.MSSQLConnection.__init__
+  File "src\\pymssql\\_mssql.pyx", line 1884, in pymssql._mssql.maybe_raise_MSSQLDatabaseException
+  File "src\\pymssql\\_mssql.pyx", line 1901, in pymssql._mssql.raise_MSSQLDatabaseException
+pymssql._mssql.MSSQLDatabaseException: (18456, b"Login failed for user 'shi_collector'.DB-Lib error message 20018, severity 14:\nGeneral SQL Server error: Check messages from the SQL Server\nDB-Lib error message 20002, severity 9:\nAdaptive Server connection failed (127.0.0.1)\n")
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\a\sqlhealth\sqlhealth\collector\snapshot.py", line 356, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "D:\a\sqlhealth\sqlhealth\collector\snapshot.py", line 351, in main
+    return {"probe": cmd_probe, "once": cmd_once, "loop": cmd_loop,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\sqlhealth\sqlhealth\collector\snapshot.py", line 234, in cmd_probe
+    conn = connect(dbs[0])
+           ^^^^^^^^^^^^^^^
+  File "D:\a\sqlhealth\sqlhealth\collector\snapshot.py", line 42, in connect
+    conn = pymssql.connect(
+           ^^^^^^^^^^^^^^^^
+  File "src\\pymssql\\_pymssql.pyx", line 659, in pymssql._pymssql.connect
+pymssql.exceptions.OperationalError: (18456, b"Login failed for user 'shi_collector'.DB-Lib error message 20018, severity 14:\nGeneral SQL Server error: Check messages from the SQL Server\nDB-Lib error message 20002, severity 9:\nAdaptive Server connection failed (127.0.0.1)\n")
+
+CHECK: FAIL  (details: D:\a\sqlhealth\sqlhealth\pilot_data\probe.txt)
+
+=== 16:40:05 README step 5: collect in the background, change the schema at minute 3, stop at minute 8
+Sql: D:\a\sqlhealth\sqlhealth\lab\windows_pilot_test.ps1:70
+Line |
+  70 |  Sql -i lab\windows\change.sql
+     |      ~~
+     | Parameter cannot be processed because the parameter name 'i' is ambiguous. Possible matches include:
+     | -InformationAction -InformationVariable.
+
+dropped IX_Orders_Customer, created IX_Orders_Amount + IX_Orders_Amount_Dup
+Stop requested (D:\a\sqlhealth\sqlhealth\pilot_data\STOP); the collector exits within a few seconds.
+Collecting every 60 s for up to 7 days or 2,000 MB into D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+Stop any time: python -m pilot stop  (or Ctrl+C). Log: D:\a\sqlhealth\sqlhealth\pilot_data\collector.log
+16:40:05 snapshot failed: error 18456: Login failed for user '?'.DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:41:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:42:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:43:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:44:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:45:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:46:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:47:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+16:48:05 snapshot failed: error 18456: DB-Lib error message ?, severity ?: General SQL Server error: Check messages from the SQL Server DB-Lib error message ?, severity ?: Adaptive Server connection failed (?.?)
+stop file seen; exiting
+collector stopped. Check: python -m pilot status
+The repository has no finished snapshot yet.
+
+=== 16:48:05 README step 6: report
+Analysing D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite (0.0 MB)
+  0 findings (0 new, 0 standing) -> D:\a\sqlhealth\sqlhealth\pilot_data\report_20261204_164805\report.html
+Trust evidence
+Privacy scan: D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+  field check: 8 values in 24 classified tables (audit 1, config 1, enum 2, hex 2, number 1, time 1)
+  result: PASS (0 field finding(s), 0 canary hit(s))
+Audit log: 1 entries, 2026-12-04 16:40:05 to 2026-12-04 16:40:05 UTC
+  chain: intact, last hash 71428f657cd398ee0842030bcf55ddb94afdedd75b5e79de417ef5326410de5e
+  events: collector_start 1
+  server endpoints contacted: -
+  statements sent: 0 ()
+  statements not in the manifest: 0
+  manifest fingerprint matches this collector's manifest.py: yes
+  privilege guard failures: 0
+  result: PASS
+Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 19 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+  Least privilege                NOT RUN
+  Only listed statements         PASS
+  Audit log intact               PASS
+  No literals or values stored   PASS
+  No egress                      PASS
+  trust pack: FAIL
+  (no probe.txt: run `python -m pilot check` so the trust pack can show least privilege)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\a\sqlhealth\sqlhealth\pilot\__main__.py", line 352, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "D:\a\sqlhealth\sqlhealth\pilot\__main__.py", line 347, in main
+    return dict(check=cmd_check, collect=cmd_collect, status=cmd_status, stop=cmd_stop,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\sqlhealth\sqlhealth\pilot\__main__.py", line 243, in cmd_report
+    stamp=stamp, window=f"{repo.start:%Y-%m-%d %H:%M} to {repo.end:%Y-%m-%d %H:%M} UTC",
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: unsupported format string passed to NoneType.__format__
+  Least privilege                NOT RUN
+  Only listed statements         PASS
+  Audit log intact               PASS
+  No literals or values stored   PASS
+  No egress                      PASS
+  trust pack: FAIL
+
+0 findings, 0 reviewed
+
+=== 16:48:06 README step 7: remove the login
+Sql: D:\a\sqlhealth\sqlhealth\lab\windows_pilot_test.ps1:102
+Line |
+ 102 |  $rm = Sql -i pilot\sql\remove_login.sql -W
+     |            ~~
+     | Parameter cannot be processed because the parameter name 'i' is ambiguous. Possible matches include:
+     | -InformationAction -InformationVariable.
+
+check fails after removal, as expected
+
+=== 16:48:07 Result
+WINDOWS PILOT TEST (SQL Server 2019): FAIL
+  - pilot check
+  - pilot status
+  - pilot report
+  - no bundle zip
+  - no finding mentions IX_Orders_Customer
+  - no finding mentions IX_Orders_Amount_Dup
+  - trust pack
+  - remove_login.sql
