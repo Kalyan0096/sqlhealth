@@ -31,6 +31,19 @@ def test_settings_come_from_pilot_env_and_never_hold_the_password(pilot):
         m.load_settings()
 
 
+def test_pilot_env_saved_with_a_bom_still_reads(pilot):
+    m, d = pilot
+    (d / "pilot.env").write_bytes("SHI_SERVER=db1\nSHI_DATABASES=AppDb\n".encode("utf-8-sig"))
+    assert m.load_settings()["SHI_SERVER"] == "db1"
+
+
+def test_report_files_are_utf8(pilot):
+    m, d = pilot
+    assert m.main(["report", "--hours", "0.25"]) == 0
+    out = next(d.glob("report_*"))
+    assert "\u2192" in (out / "report.html").read_bytes().decode("utf-8")       # the arrow that cp1252 lacks
+
+
 def test_missing_server_is_reported(pilot):
     m, d = pilot
     (d / "pilot.env").write_text("SHI_DATABASES=AppDb\n")

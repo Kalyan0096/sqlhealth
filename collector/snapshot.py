@@ -294,7 +294,7 @@ def cmd_probe(a):
     text = "\n".join(out)
     print(text)
     if a.report:
-        Path(a.report).write_text(text + "\n")
+        Path(a.report).write_text(text + "\n", encoding="utf-8")
     return 0 if bad == 0 else 1
 
 
@@ -302,7 +302,7 @@ def cmd_import_faults(a):
     """Lab only: load ground truth (Lab.FaultLog, exported by sa) for M5 scoring."""
     repo = Repository(a.repo)
     n = 0
-    for line in Path(a.file).read_text().splitlines():
+    for line in Path(a.file).read_text(encoding="utf-8").splitlines():
         parts = [x.strip() for x in line.split("|")]
         if len(parts) == 3 and parts[0] and not parts[0].startswith("-"):
             repo.db.execute("INSERT OR IGNORE INTO lab_fault_log VALUES (?, ?, ?)",

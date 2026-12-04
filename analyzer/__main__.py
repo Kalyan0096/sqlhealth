@@ -29,10 +29,10 @@ def main(argv=None):
         ex = explain_all(findings, load_model(a.model))
     print(to_text(repo, findings, ex))
     if a.json:
-        with open(a.json, "w") as fh:
+        with open(a.json, "w", encoding="utf-8") as fh:
             fh.write(to_json(repo, findings, ex))
     if a.html:
-        with open(a.html, "w") as fh:
+        with open(a.html, "w", encoding="utf-8") as fh:
             fh.write(to_html(repo, findings, ex))
     return 0
 

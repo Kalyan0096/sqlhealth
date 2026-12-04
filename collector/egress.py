@@ -49,7 +49,7 @@ def static_check(root=ROOT):
             rel = p.relative_to(root).as_posix()
             if "/tests/" in rel:
                 continue
-            for node in ast.walk(ast.parse(p.read_text(), rel)):
+            for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"), rel)):
                 names = []
                 if isinstance(node, ast.Import):
                     names = [a.name for a in node.names]
@@ -210,7 +210,7 @@ def cmd_trace(a):
     text = format_trace(f"kernel trace of: {' '.join(cmd)} (exit {rc})", s)
     print(text)
     if a.report:
-        with open(a.report, "a") as fh:
+        with open(a.report, "a", encoding="utf-8") as fh:
             fh.write(text + "\n")
     return 1 if s["outside"] else rc
 
@@ -220,7 +220,7 @@ def cmd_summarize(a):
     text = format_trace(f"kernel trace: {a.title or a.log}", s)
     print(text)
     if a.report:
-        with open(a.report, "a") as fh:
+        with open(a.report, "a", encoding="utf-8") as fh:
             fh.write(text + "\n")
     return 1 if s["outside"] else 0
 
@@ -234,7 +234,7 @@ def selftest_text():
     lines.append(f"  {len(found)} network import(s) in {sum(1 for pkg in PACKAGES for p in (ROOT / pkg).rglob('*.py') if '/tests/' not in p.as_posix())} source files; "
                  f"{'all allowed' if ok else 'SOME NOT ALLOWED'}")
     req = (ROOT / "collector" / "requirements.txt")
-    deps = [l.strip() for l in req.read_text().splitlines() if l.strip() and not l.startswith("#")] if req.exists() else []
+    deps = [l.strip() for l in req.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")] if req.exists() else []
     lines.append(f"  runtime dependencies (collector/requirements.txt): {', '.join(deps) or 'none'}")
     lines += ["", "--- 2. Runtime guard: outside connections refused"]
     server, results = guard_selftest()
@@ -259,7 +259,7 @@ def main(argv=None):
         text, ok = selftest_text()
         print(text)
         if a.report:
-            Path(a.report).write_text(text + "\n")
+            Path(a.report).write_text(text + "\n", encoding="utf-8")
         return 0 if ok else 1
     return {"trace": cmd_trace, "summarize": cmd_summarize}[a.cmd](a)
 

@@ -1,0 +1,75 @@
+name: "Windows pilot test (kit on Windows, SQL Server 2016/2019/2022)"
+# Runs pilot/README.md step by step on GitHub's Windows runner against SQL Server Developer
+# 2016, 2019 and 2022 (installed by potatoqualitee/mssqlsuite), plus the offline tests on Windows.
+# Results go to results_windows/<run_id>/. Takes about 30 min per version (in parallel).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows + SQL Server ${{ matrix.sql }}
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        sql: ["2016", "2019", "2022"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install SQL Server ${{ matrix.sql }} (Developer)
+        uses: potatoqualitee/mssqlsuite@v2
+        with:
+          install: sqlengine, sqlclient
+          version: ${{ matrix.sql }}
+
+      - name: Python packages + offline tests on Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force results | Out-Null
+          python -m pip install -q -r collector/requirements.txt pytest reportlab
+          python -m pytest collector/tests analyzer/tests pilot/tests -q 2>&1 | Tee-Object -FilePath results/windows_sql${{ matrix.sql }}_tests.txt
+          exit $LASTEXITCODE
+
+      - name: Pilot kit, as the README says
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force results | Out-Null
+          ./lab/windows_pilot_test.ps1 -Version ${{ matrix.sql }} *>&1 | Tee-Object -FilePath results/windows_sql${{ matrix.sql }}.txt
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-sql${{ matrix.sql }}
+          path: results/windows_sql${{ matrix.sql }}*.txt
+
+  commit:
+    needs: windows
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Commit results
+        run: |
+          d=results_windows/${{ github.run_id }}
+          mkdir -p $d
+          find dl -type f -name '*.txt' -exec cp {} $d/ \;
+          ls -la $d
+          git config user.name "lab-bot"
+          git config user.email "lab-bot@users.noreply.github.com"
+          git add results_windows
+          git commit -m "Windows pilot test results for run ${{ github.run_id }}" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

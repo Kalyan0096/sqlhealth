@@ -154,7 +154,7 @@ def scan_fields(db):
 
 def load_canaries(path):
     out = []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line and not line.startswith("#"):
             out.append(line)

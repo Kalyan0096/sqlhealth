@@ -22,6 +22,8 @@ shown in the trust pack at the end.
 
 - SQL Server 2016 or later (Query Store), on Windows or Linux. Developer, Standard or Enterprise.
 - **Query Store ON** in each database you want covered (step 1 shows this).
+- **TCP/IP enabled** on the instance. Developer and Express editions install with it off. Turn it
+  on in SQL Server Configuration Manager (Protocols for <instance>, then TCP/IP), and restart SQL Server.
 - A **collector machine** that stays on for the week and can reach the server's SQL port: a jump
   box, a utility server or an always-on workstation. Windows, macOS or Linux.
 - Python 3.9 or later on that machine, and about 2 GB of free disk.
@@ -168,7 +170,7 @@ are happy to share it; the trust pack shows what it contains.
 
 | Symptom | Likely cause |
 |---|---|
-| `check` cannot connect | Wrong `SHI_SERVER`/`SHI_PORT`, a firewall, or a named instance with a dynamic port. Test with `sqlcmd -S <server>,<port> -U shi_collector`. |
+| `check` cannot connect | TCP/IP off on the instance (see Requirements), wrong `SHI_SERVER`/`SHI_PORT`, a firewall, or a named instance with a dynamic port. Test with `sqlcmd -S tcp:<server>,<port> -U shi_collector`. |
 | Probe: login is sysadmin / db_owner / db_datareader | The collector refuses to run with more privilege than it needs. Remove those roles from `shi_collector`. |
 | Probe: Query Store queries return nothing | Query Store is off in that database (step 1). |
 | `status`: "collector not running?" | The machine slept or rebooted. Run `python -m pilot collect` again. |

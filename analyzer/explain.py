@@ -343,13 +343,13 @@ def main(argv=None):
     ok, st = evaluate(a.repo, model, out)
     from .report import to_html, to_json
     if a.html:
-        with open(a.html, "w") as fh:
+        with open(a.html, "w", encoding="utf-8") as fh:
             fh.write(to_html(st["repo"], st["findings"], st["explanations"]))
     if a.json:
-        with open(a.json, "w") as fh:
+        with open(a.json, "w", encoding="utf-8") as fh:
             fh.write(to_json(st["repo"], st["findings"], st["explanations"]))
     if a.report:
-        with open(a.report, "w") as fh:
+        with open(a.report, "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
     return 0 if ok else 1
 

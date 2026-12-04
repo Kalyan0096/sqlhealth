@@ -93,7 +93,7 @@ def field_manifest_md():
 
 # ------------------------------------------------------------------ evidence
 def _read(path):
-    return Path(path).read_text(errors="replace") if path and Path(path).exists() else None
+    return Path(path).read_text(encoding="utf-8", errors="replace") if path and Path(path).exists() else None
 
 
 def _verdict_from_file(text, pass_re, fail_re=r"\bFAIL\b"):
@@ -270,7 +270,7 @@ def main(argv=None):
     ok = all(c[2] == "PASS" for c in checks)
     print(f"  trust pack: {'PASS' if ok else 'FAIL'}")
     if a.html:
-        Path(a.html).write_text(to_html(env, checks))
+        Path(a.html).write_text(to_html(env, checks), encoding="utf-8")
     if a.pdf:
         try:
             to_pdf(env, checks, a.pdf)

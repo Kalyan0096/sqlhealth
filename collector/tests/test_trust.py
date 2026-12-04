@@ -120,7 +120,7 @@ def test_field_manifest_is_current():
     """docs/field_manifest.md is generated from fields.py + manifest.py; regenerate with
     python -m collector.trustpack manifest > docs/field_manifest.md"""
     from collector import trustpack
-    assert (ROOT / "docs" / "field_manifest.md").read_text() == trustpack.field_manifest_md() + "\n"
+    assert (ROOT / "docs" / "field_manifest.md").read_text(encoding="utf-8") == trustpack.field_manifest_md() + "\n"
 
 
 def test_every_field_has_a_described_kind():

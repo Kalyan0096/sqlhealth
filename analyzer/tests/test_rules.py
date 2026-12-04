@@ -366,7 +366,7 @@ def test_lab_sql_one_module_per_batch(path):
     it, everything up to the next GO becomes part of the module (Phase 2: Lab.Switches ended
     up inside usp_TouchStock and the workload died at start)."""
     import re
-    batches = re.split(r"(?im)^\s*GO\s*$", path.read_text())
+    batches = re.split(r"(?im)^\s*GO\s*$", path.read_text(encoding="utf-8"))
     create = re.compile(r"(?im)^\s*CREATE\s+(OR\s+ALTER\s+)?(PROC|PROCEDURE|FUNCTION|VIEW|TRIGGER)\b")
     for i, b in enumerate(batches):
         code = re.sub(r"--[^\n]*", "", b)

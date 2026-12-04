@@ -40,12 +40,21 @@ def say(msg=""):
     print(msg, flush=True)
 
 
+def _utf8_stdout():
+    """A Windows console or redirect may use cp1252; findings can contain characters it lacks."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 # ------------------------------------------------------------------ settings
 def load_settings():
     """pilot.env (KEY=VALUE lines) overridden by the environment. Never holds the password."""
     cfg = dict(DEFAULTS)
     if ENV_FILE.exists():
-        for line in ENV_FILE.read_text().splitlines():
+        for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():   # -sig: Notepad may add a BOM
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
@@ -73,9 +82,10 @@ def collector_env(cfg, need_password=True):
 def run(args, env=None, log=None):
     """Run `python -m <args>` from the repo root; stream output (and append it to `log`)."""
     cmd = [sys.executable, "-m", *args]
-    p = subprocess.Popen(cmd, cwd=ROOT, env=env or dict(os.environ, PYTHONPATH=str(ROOT)),
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-    fh = open(log, "a") if log else None
+    env = dict(env or dict(os.environ, PYTHONPATH=str(ROOT)), PYTHONIOENCODING="utf-8")   # Windows pipes default to cp1252
+    p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace", bufsize=1)
+    fh = open(log, "a", encoding="utf-8") if log else None
     try:
         for line in p.stdout:
             print(line, end="", flush=True)
@@ -123,7 +133,7 @@ def cmd_collect(a):
     minutes = int(a.minutes or a.days * 24 * 60)
     say(f"Collecting every {a.every} s for up to {minutes / 1440:g} days or {a.max_mb:,.0f} MB into {REPO}")
     say(f"Stop any time: python -m pilot stop  (or Ctrl+C). Log: {LOG}")
-    with open(LOG, "a") as fh:
+    with open(LOG, "a", encoding="utf-8") as fh:
         fh.write(f"--- pilot collect started {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M:%S} UTC\n")
     rc = run(["collector.snapshot", "loop", "--repo", str(REPO), "--every", str(a.every),
               "--max-minutes", str(minutes), "--stop-file", str(STOP), "--max-mb", str(a.max_mb)],
@@ -134,7 +144,7 @@ def cmd_collect(a):
 
 def cmd_stop(a):
     DATA.mkdir(parents=True, exist_ok=True)
-    STOP.write_text("stop\n")
+    STOP.write_text("stop\n", encoding="utf-8")
     say(f"Stop requested ({STOP}); the collector exits within a few seconds.")
     return 0
 
@@ -208,9 +218,9 @@ def cmd_report(a):
     repo, findings = analyze_path(str(REPO), None, a.since, a.hours)
     from analyzer.explain import explain_all, load_model
     ex = explain_all(findings, load_model(a.model))
-    (out / "findings.txt").write_text(to_text(repo, findings, ex) + "\n")
-    (out / "findings.json").write_text(to_json(repo, findings, ex))
-    (out / "report.html").write_text(to_html(repo, findings, ex))
+    (out / "findings.txt").write_text(to_text(repo, findings, ex) + "\n", encoding="utf-8")
+    (out / "findings.json").write_text(to_json(repo, findings, ex), encoding="utf-8")
+    (out / "report.html").write_text(to_html(repo, findings, ex), encoding="utf-8")
     write_review(out / "findings_review.csv", findings)
     new = sum(f.status == "new" for f in findings)
     say(f"  {len(findings)} findings ({new} new, {len(findings) - new} standing) -> {out / 'report.html'}")
@@ -232,7 +242,7 @@ def cmd_report(a):
     (out / "README.txt").write_text(BUNDLE_README.format(
         stamp=stamp, window=f"{repo.start:%Y-%m-%d %H:%M} to {repo.end:%Y-%m-%d %H:%M} UTC",
         repo_note="INCLUDED (--include-repository)" if a.include_repository else
-                  "NOT included. The vendor sees only the files listed here."))
+                  "NOT included. The vendor sees only the files listed here."), encoding="utf-8")
     bundle = DATA / f"pilot_bundle_{stamp}.zip"
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(out.iterdir()):
@@ -246,7 +256,7 @@ def cmd_report(a):
 
 def write_review(path, findings):
     num = {f.key: i + 1 for i, f in enumerate(findings)}
-    with open(path, "w", newline="") as fh:
+    with open(path, "w", newline="", encoding="utf-8-sig") as fh:   # -sig: Excel opens it as UTF-8
         w = csv.writer(fh)
         w.writerow(REVIEW_COLUMNS)
         for f in findings:
@@ -255,7 +265,7 @@ def write_review(path, findings):
 
 
 def cmd_score(a):
-    rows = list(csv.DictReader(open(a.review, newline="")))
+    rows = list(csv.DictReader(open(a.review, newline="", encoding="utf-8-sig")))
     real_col, known_col = REVIEW_COLUMNS[6], REVIEW_COLUMNS[7]
 
     def ans(r, col):
@@ -330,6 +340,7 @@ def main(argv=None):
     s = sub.add_parser("score", help="totals from a filled-in findings_review.csv")
     s.add_argument("review")
     a = ap.parse_args(argv)
+    _utf8_stdout()
     if a.cmd == "report":
         if a.all or a.since:
             a.hours = None
