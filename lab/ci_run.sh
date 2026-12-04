@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full lab run (M3 lab + M4 collector + M5 rules), start to finish. Used by GitHub Actions; also works on a VM.
+# Full lab run (M3 lab + M4 collector + M5 rules + M8 privacy scan), start to finish. Used by GitHub Actions; also works on a VM.
 #   BASELINE_MINUTES=20 FAULT_MINUTES=10 ./ci_run.sh
 set -uo pipefail
 BASELINE=${BASELINE_MINUTES:-20}
@@ -35,7 +35,11 @@ fi
 (cd .. && exec $PY -m collector.snapshot loop --repo "$REPO_DB" --label lab --every 60 \
    --max-minutes $((BASELINE + FAULT + 20)) --stop-file "$STOP_FILE") > logs/collector.log 2>&1 &
 COLLECTOR_PID=$!
-sleep $((BASELINE * 60))
+# M8: canary statements (literals in every form) during the baseline; the privacy scan in
+# step 10 proves none of their values reached the repository.
+sleep 120
+./run_sql.sh sql/canary_queries.sql > logs/canary_queries.log 2>&1 || echo "!! canary queries failed (see logs/canary_queries.log)"
+sleep $((BASELINE * 60 - 120))
 
 step "4. Check before faults"
 ./run_sql.sh sql/m3_check.sql > results/02_check_before_faults.txt 2>&1
@@ -55,7 +59,7 @@ for i in $(seq 1 30); do pgrep -f "usp_RunWorkload|f4_blocking" >/dev/null || br
 step "7. Check after faults"
 ./run_sql.sh sql/m3_check.sql > results/04_check_after_faults.txt 2>&1
 cat results/04_check_after_faults.txt
-tail -n 3 logs/workload_*.log logs/f4_blocking*.log > results/05_session_logs.txt 2>&1
+tail -n 3 logs/workload_*.log logs/f4_blocking*.log logs/canary_queries.log > results/05_session_logs.txt 2>&1
 
 step "8. M4: final snapshot, ground truth, collector report"
 sleep 60                       # let one more snapshot pick up the last Query Store flush
@@ -73,5 +77,10 @@ step "9. M5: rules engine findings + Gate 2 score"
 (cd .. && $PY -m analyzer "$REPO_DB" --json lab/results/findings.json) > results/09_findings.txt 2>&1
 (cd .. && $PY -m analyzer.score "$REPO_DB") > results/10_gate2_score.txt 2>&1 || echo "!! Gate 2 did not pass"
 cat results/10_gate2_score.txt
+step "10. M8: privacy scan (field check + canaries in the raw bytes)"
+(cd .. && $PY -m collector.scan "$REPO_DB" --canaries lab/canaries.txt \
+   --extra lab/results/findings.json lab/results/09_findings.txt lab/results/07_collector_report.txt \
+           lab/logs/collector.log) > results/11_privacy_scan.txt 2>&1 || echo "!! privacy scan FAILED"
+cat results/11_privacy_scan.txt
 ls -la "$REPO_DB"
 echo "done"

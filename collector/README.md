@@ -9,9 +9,11 @@ Read-only snapshot collector. It connects as a least-privilege login, runs only 
 | Never reads a row of user data | Login has no SELECT; explicit `DENY SELECT, INSERT, UPDATE, DELETE, EXECUTE` on every user schema. Probe proves it on every object with `HAS_PERMS_BY_NAME` and a `SELECT TOP (0)` that must be denied. |
 | Never runs with more privilege than needed | Privilege guard runs first in every session. It refuses to collect if the login is sysadmin, has CONTROL SERVER, or is in db_owner, db_datareader or db_datawriter. |
 | Only the listed queries | `manifest.py` is the full list. Probe and report show each one's outcome. |
-| No literal values from SQL text | `privacy.redact_sql` replaces strings, numbers and hex literals with `?` and drops comments before storing. |
+| No literal values from SQL text | `privacy.redact_sql` replaces strings (including `"double-quoted"`, a string under QUOTED_IDENTIFIER OFF), numbers, money and hex literals with `?` and drops comments before storing. An unterminated string, comment or identifier redacts everything after it. |
 | No parameter values from plans | Plan XML is parsed in memory. Only its shape is stored (operators, objects, missing-index suggestions, warnings, parameter names). The raw XML is discarded. |
-| No login or host names | Blocking capture keeps session ids, waits and program name only. |
+| No login or host names | Blocking capture keeps session ids and waits. Program names are reduced to a known client family (SSMS, SQLCMD, SqlClient...) or `app:<hash>`. Lock resources lose KEY hashes (derived from key values) and application lock names. |
+| No values in error text | `privacy.redact_error` keeps the error number and wording; quoted parts and numbers become `?`. Applied where errors are written. |
+| Every stored field is accounted for | `fields.py` classifies every column of every table; `python -m collector.scan repository.sqlite` checks each value against its class and fails on any unclassified column. The lab also runs canary queries and searches the raw database bytes for their values (M8). |
 | Polite on the server | `LOCK_TIMEOUT 5000`, `DEADLOCK_PRIORITY LOW`, one connection, incremental Query Store reads. |
 
 ## Statistics without reading tables (M3 design issue)

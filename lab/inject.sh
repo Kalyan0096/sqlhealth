@@ -10,7 +10,8 @@ if [[ "$1" == "f4_blocking" ]]; then
   for v in 1 2 3; do
     nohup ./run_sql.sh sql/faults/f4_blocking_victim.sql > "logs/f4_blocking_victim_$v.log" 2>&1 &
   done
-  echo "Blocking session started for 3 minutes, 3 victim sessions for 4 (logs/f4_blocking*.log)"
+  nohup ./run_sql.sh sql/faults/f4_blocking_canary.sql > logs/f4_blocking_canary.log 2>&1 &
+  echo "Blocking session started for 3 minutes, 3 victim sessions for 4, 1 canary victim (logs/f4_blocking*.log)"
 else
   ./run_sql.sh "$F"
 fi

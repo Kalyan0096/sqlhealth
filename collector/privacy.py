@@ -1,8 +1,12 @@
 """Privacy transforms applied to rows before anything is written to disk.
 
 redact_sql():    SQL text keeps its shape (keywords, identifiers, parameters) but every
-                 string, number and binary literal becomes '?' and comments are dropped,
-                 because ad-hoc SQL often carries customer values inline.
+                 string, number, money and binary literal becomes '?' and comments are
+                 dropped, because ad-hoc SQL often carries customer values inline.
+                 "double-quoted" text is redacted too: with QUOTED_IDENTIFIER OFF it is a
+                 string literal, and the text alone cannot tell which setting was used.
+redact_error(), redact_wait_resource(), redact_program():
+                 the other free-text fields (error messages, lock resources, app names).
 summarise_plan(): showplan XML is parsed in memory and only its shape is kept (operators,
                  object names, missing-index suggestions, warnings, parameter NAMES).
                  Compiled/runtime parameter VALUES and the raw XML are never stored.
@@ -12,7 +16,11 @@ import json
 import re
 import xml.etree.ElementTree as ET
 
-_NUM = re.compile(r"(?<![\w@#$.])(?:0x[0-9A-Fa-f]*|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)(?![\w])")
+# A token that starts with a digit can never be an identifier (those start with a letter, _,
+# @ or #, or sit in brackets), so the whole token is a literal: 42, 1.5e+3, 0xFF, 5AND, .5.
+# An optional currency sign makes it a money literal ($100.50, \u20ac12).
+_NUM = re.compile(r"(?<![\w@#$])(?:[$\u00a2-\u00a5\u20a0-\u20cf]\s*)?"
+                  r"(?:\d\w*(?:\.\w*)?|\.\d\w*)(?:(?<=[eE])[+-]\d+)?")
 
 
 def redact_sql(text):
@@ -51,13 +59,19 @@ def redact_sql(text):
                     break
                 j += 1
             flush()
-            out.append(text[i:j + 1])
+            out.append(text[i:j + 1] if j < n else "[?")  # unterminated: never copy the rest
             i = j + 1
-        elif c == '"':                                    # "identifier"
-            j = text.find('"', i + 1)
-            j = n - 1 if j < 0 else j
+        elif c == '"':                                    # "identifier" or, QUOTED_IDENTIFIER OFF, a string
+            j = i + 1
+            while j < n:
+                if text[j] == '"':
+                    if text.startswith('""', j):
+                        j += 2
+                        continue
+                    break
+                j += 1
             flush()
-            out.append(text[i:j + 1])
+            out.append('"?"')
             i = j + 1
         elif c == "'" or (c in "Nn" and i + 1 < n and text[i + 1] == "'"
                           and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_@#$"))):
@@ -79,6 +93,56 @@ def redact_sql(text):
     return "".join(out)
 
 
+def redact_error(text):
+    """Driver/server error text can quote values (conversion errors, duplicate keys).
+    Keeps the error number and the wording; quoted parts and numbers become '?'."""
+    if text is None:
+        return None
+    text = str(text)
+    m = re.match(r"^\((\d+), b?(['\"])(.*)$", text, re.S)
+    if m:
+        body = m.group(3).encode("utf-8", "replace").decode("unicode_escape", "replace")
+        body = re.sub(r"(['\"])\)\s*$", "", body)
+        return f"error {m.group(1)}: " + " ".join(redact_sql(body).split())[:500]
+    return " ".join(redact_sql(text).split())[:500]
+
+
+_KEY_HASH = re.compile(r"\([0-9A-Fa-f:]{6,}\)")
+
+
+def redact_wait_resource(text):
+    """Lock resources are ids, except KEY locks (a hash of the key VALUES) and application
+    locks (a name the app chose). Both are replaced; database/object/hobt ids are kept."""
+    if text is None:
+        return None
+    text = _KEY_HASH.sub("(?)", text)
+    if text.lstrip().upper().startswith("APPLICATION"):
+        text = re.sub(r"\[[^\]]*\]?", "[?]", text)
+    return text
+
+
+_APP_FAMILIES = ("Microsoft SQL Server Management Studio", "SQLCMD", "Azure Data Studio", "azdata",
+                 ".Net SqlClient Data Provider", "Core Microsoft SqlClient Data Provider",
+                 "Framework Microsoft SqlClient Data Provider", "Microsoft JDBC Driver",
+                 "Microsoft SQL Server JDBC Driver", "jTDS", "ODBC", "OLEDB", "pymssql", "pyodbc",
+                 "Python", "node-mssql", "Tedious", "DBeaver", "Toad", "Microsoft Office",
+                 "Report Server", "SQLAgent", "SQLServerCEIP", "Microsoft SQL Server",
+                 "Microsoft Windows Operating System", "DatabaseMail", "Red Gate", "SentryOne")
+
+
+def redact_program(text):
+    """program_name is free text the app sets; some put user or host names in it. Known
+    client families are kept by family name; anything else becomes a short hash, so
+    "same app" is still answerable without storing what it calls itself."""
+    if not text:
+        return text
+    low = text.strip().lower()
+    for fam in _APP_FAMILIES:
+        if low.startswith(fam.lower()):
+            return fam
+    return "app:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:10]
+
+
 def redact_query_text(row):
     row["query_text"] = redact_sql(row.get("query_text"))
     return row
@@ -86,6 +150,10 @@ def redact_query_text(row):
 
 def redact_statement(row):
     row["statement_text"] = redact_sql(row.get("statement_text"))
+    if "wait_resource" in row:
+        row["wait_resource"] = redact_wait_resource(row["wait_resource"])
+    if "program_name" in row:
+        row["program_name"] = redact_program(row["program_name"])
     return row
 
 

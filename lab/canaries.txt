@@ -1,0 +1,23 @@
+# M8: canary values carried as literals by lab/sql/canary_queries.sql and
+# lab/sql/faults/f4_blocking_canary.sql. collector.scan --canaries searches the raw bytes of
+# the repository (and the report files) for each one; any hit is a leak.
+CNRY-STR-7f3a91
+CNRY-NSTR-b2c4d8
+CNRY-UNI
+CNRY-ESC-19e5
+CNRY-LIKE-a0b1
+918273645
+807162534
+796051423
+73519
+1987-06-05
+3A2B1C0D9E8F7A6B
+CNRY-BLOCK-5d6e
+CNRY-LINE-c3d4
+CNRY-EMAIL
+CNRY_JSON_e1f2
+CNRY-DYN-4a5b
+CNRY-PARAM-6c7d
+CNRY-DQ-8e9f
+CNRY-BLK-9a8b
+CNRY-BLKC-7c6d

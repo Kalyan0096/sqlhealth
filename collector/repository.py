@@ -9,6 +9,7 @@ import datetime as dt
 import decimal
 import sqlite3
 import uuid
+from .privacy import redact_error   # error text can quote values: sanitised at the one write point
 
 SCHEMA_VERSION = 1
 
@@ -83,7 +84,7 @@ class Repository:
 
     def log_run(self, snapshot_id, query, database, status, rows, ms, error=None):
         self.db.execute("INSERT INTO query_runs VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (snapshot_id, query, database, status, rows, ms, error))
+                        (snapshot_id, query, database, status, rows, ms, redact_error(error)))
 
     # -- data
     def _ensure_table(self, table, columns, key):

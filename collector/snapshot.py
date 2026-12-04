@@ -18,10 +18,10 @@ import time
 from pathlib import Path
 
 from . import manifest
-from .privacy import TRANSFORMS
+from .privacy import TRANSFORMS, redact_error
 from .repository import Repository, to_sqlite
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 SINCE_OVERLAP = dt.timedelta(minutes=20)   # re-read the last few Query Store intervals
 EPOCH = "1900-01-01 00:00:00"
 
@@ -136,7 +136,7 @@ def cmd_loop(a):
         except PrivilegeError:
             raise
         except Exception as e:
-            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot failed: {e}", flush=True)
+            print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} snapshot failed: {redact_error(e)}", flush=True)
         while time.monotonic() - t0 < a.every:
             if stop and stop.exists():
                 repo.close()
