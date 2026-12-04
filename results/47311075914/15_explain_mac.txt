@@ -1,0 +1,130 @@
+Explainer eval: results/47311075914/repository.sqlite
+  model: Qwen3-4B-Instruct-2507-Q4_K_M.gguf; 21 new findings
+
+  #1 rule 1 Plan regression: model, first answer (6.9 s); actions copied from the rules
+     what happened: Lab.usp_GetOrdersByCustomer became 172x slower per call since 2026-12-04 10:17, with 1,442 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and takes CPU and I/O from other operations.
+     what to do: Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42110, @plan_id = 615; remove the force once the cause is fixed.
+                 See the Parameter sniffing finding for the lasting fix.
+
+  #2 rule 1 Plan regression: model, first answer (6.1 s); actions copied from the rules
+     what happened: Lab.usp_EventsByType became 7.3x slower per call since 2026-12-04 10:17, with about 2,092 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and takes CPU and I/O from other operations.
+     what to do: Update statistics on Lab.Events (see the Stale statistics finding).
+
+  #3 rule 1 Plan regression: model, first answer (7.5 s)
+     what happened: Lab.usp_TopNotes became 2,782 times slower per call since the 2026-12-04 10:15-10:20 Query Store interval, with about 663 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and consumes CPU and I/O resources.
+     what to do: Check whether the parameters or data volume changed, and look at the related finding for a cause.
+
+  #4 rule 2 Parameter sniffing: model, first answer (5.3 s); actions copied from the rules
+     what happened: Lab.usp_GetOrdersByCustomer now runs a plan compiled for an atypical @CustomerID value.
+     why it matters: The new plan suits typical calls very poorly, causing a large increase in reads from 98 to 29,652 per call.
+     what to do: Now: EXEC sp_query_store_force_plan @query_id = 42110, @plan_id = 615;
+                 Lasting fix, pick one: OPTIMIZE FOR (@param UNKNOWN) or a typical value; OPTION (RECOMPILE) if the call rate is low; or split the rare large values into their own procedure.
+                 Database compatibility is 150; level 160 (SQL Server 2022) enables Parameter Sensitive Plan optimization, which keeps several plans per query.
+
+  #5 rule 7 tempdb spill: model, first answer (4.7 s); actions copied from the rules
+     what happened: Lab.usp_TopNotes writes 13.4 MB to tempdb per call due to sort spilling past its memory grant.
+     why it matters: Work spilling to tempdb is much slower than in memory and adds load on tempdb.
+     what to do: Fix the row estimate the grant is based on: TOP or predicates on local variables are guessed (TOP = 100 rows); pass them as parameters or add OPTION (RECOMPILE).
+                 If the estimate can't be fixed, OPTION (MIN_GRANT_PERCENT = n) on this statement; memory grant feedback (compat 150+) helps only when sizes are stable.
+
+  #6 rule 3 Stale statistics: model, first answer (6.5 s); actions copied from the rules
+     what happened: Stale statistics were detected on Lab.Events with 300,000 changes since last update, crossing the auto-update threshold at 2026-12-04 10:17.
+     why it matters: Out-of-date statistics caused the query plan to become significantly less efficient, leading to a 7.3x slowdown in Lab.usp_EventsByType performance.
+     what to do: UPDATE STATISTICS Lab.Events WITH FULLSCAN;  -- or a large SAMPLE on big tables
+                 Running UPDATE STATISTICS without NORECOMPUTE also clears the flag, so automatic updates resume (PK__Events__7944C87019C73168, IX_Events_Type).
+
+  #7 rule 4 Missing index: model, first answer (5.2 s); actions copied from the rules
+     what happened: A missing index was detected on the Sales.Orders table for CustomerID with an INCLUDE of OrderDate. The index FK_Sales_Orders_CustomerID was dropped at 2026-12-04 10:17.
+     why it matters: Without this index, queries read significantly more data than necessary, leading to poor performance.
+     what to do: CREATE INDEX FK_Sales_Orders_CustomerID ON Sales.Orders (CustomerID) INCLUDE (OrderDate);  -- recreates the dropped index, with the suggested INCLUDE
+                 Test on a copy first; check write overhead on busy tables.
+
+  #8 rule 6 Blocking: model, first answer (7.0 s)
+     what happened: Session 95 blocked 4 sessions for up to 128 seconds while holding an open transaction on Lab.Stock; the blocked sessions waited on LCK_M_IX.
+     why it matters: Blocked sessions wait instead of working; users see slow or stuck requests.
+     what to do: Find the caller ('SQLCMD') and make it commit or roll back before waiting on anything. Keep transactions short and avoid table-level lock hints (TABLOCKX) on hot tables.
+
+  #9 rule 9 Wait-stat shift: model, first answer (5.5 s)
+     what happened: CPU waits rose to 76 s per minute, mostly due to SOS_SCHEDULER_YIELD.
+     why it matters: A jump in CPU waits shows where the server is now spending its time.
+     what to do: Fix the linked findings first; this shift should follow.
+
+  #10 rule 9 Wait-stat shift: model, first answer (5.7 s)
+     what happened: Parallelism waits rose to 77 s per minute, mostly due to CXSYNC_PORT, CXCONSUMER, and CXSYNC_CONSUMER waits.
+     why it matters: A jump in parallelism waits shows where the server is now spending its time.
+     what to do: Fix the linked findings first; this shift should follow.
+
+  #11 rule 10 Configuration change: model, first answer (5.7 s); actions copied from the rules
+     what happened: The max server memory (MB) setting was changed from 2147483647 to 2048, first seen at 2026-12-04 10:17.
+     why it matters: A configuration change can alter performance for every query on the server. The server now has only 42% of its RAM available for the buffer pool and memory grants.
+     what to do: To undo: EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE;
+                 Typical setting: total RAM minus 10-20% (at least 4 GB) for the OS and other services.
+                 Find who changed it (default trace / audit) and record the intended value.
+
+  #12 rule 9 Wait-stat shift: template (4.5 s, 3.7 s)
+     attempt 1 rejected: says the problem is still happening; the facts say it is no longer active
+     attempt 2 rejected: says the problem is still happening; the facts say it is no longer active
+     what happened: Lock waits rose to 716 s per minute (baseline p95 5.0 s/min), mostly LCK_M_IX, LCK_M_IS, LCK_M_S. It is no longer active.
+     why it matters: A jump in one kind of wait shows where the server is now spending its time.
+     what to do: See the linked Blocking finding.
+
+  #13 rule 1 Plan regression: model, first answer (6.3 s); actions copied from the rules
+     what happened: Lab.usp_SalesOrdersByCustomer became 38.6x slower per call since 2026-12-04 10:17, with 222 seconds of extra elapsed time per hour.
+     why it matters: A query that does more work per call slows every caller and takes CPU and I/O from other operations.
+     what to do: Recreate the dropped index (see the Missing index finding on Sales.Orders).
+                 Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42111, @plan_id = 616; remove the force once the cause is fixed.
+
+  #14 rule 5 Implicit conversion: model, first answer (5.4 s); actions copied from the rules
+     what happened: SQL Server performed an implicit conversion of Lab.Accounts.AccountCode to nvarchar(20) on every row, preventing index seek usage.
+     why it matters: This conversion caused the query to scan instead of seek, resulting in 577 reads per call and significantly worse performance.
+     what to do: Send the parameter as the column's type (the column is not nvarchar(20)); in ADO.NET/ORMs that usually means DbType.AnsiString / varchar for varchar columns.
+                 If AccountCode really needs Unicode, change the column to nvarchar instead, and rebuild its indexes.
+
+  #15 rule 11 Schema change / deploy: model, first answer (5.4 s)
+     what happened: The index FK_Sales_Orders_CustomerID was dropped on the Sales.Orders table at 2026-12-04 10:17.
+     why it matters: A schema change like this can cause sudden performance issues or missing query functionality.
+     what to do: See the linked findings as they start with this change.
+
+  #16 rule 11 Schema change / deploy: model, first answer (7.2 s)
+     what happened: Two indexes were created on the Lab.Accounts table: IX_Accounts_Balance on the Balance column and IX_Accounts_Code_Dup on the AccountCode column, both at 2026-12-04 10:17.
+     why it matters: Schema changes can cause sudden shifts in query performance or behavior, especially when new indexes are added or existing ones are duplicated.
+     what to do: See the linked findings to understand the impact of this change on query performance and index usage.
+
+  #17 rule 11 Schema change / deploy: model, first answer (7.3 s)
+     what happened: The code for Lab.usp_RecentNotes was changed on 2026-12-04 10:17, causing the stored procedure to become 137x slower per call with about 112 seconds extra per hour.
+     why it matters: A schema or code change is a common cause of sudden performance degradation.
+     what to do: Roll back to the previous version, or compare the before/after execution plans: a seek that became a scan usually means a predicate is no longer SARGable.
+
+  #18 rule 8 Index hygiene: model, first answer (4.2 s); actions copied from the rules
+     what happened: There is a duplicate index on Lab.Accounts called IX_Accounts_Code_Dup that repeats the same key (AccountCode) as another index IX_Accounts_Code.
+     why it matters: Both indexes are maintaining writes and using space unnecessarily, even though the optimizer only needs one of them.
+     what to do: DROP INDEX IX_Accounts_Code_Dup ON Lab.Accounts;  -- after checking its INCLUDE columns and that no query hints it by name
+
+  #19 rule 8 Index hygiene: model, first answer (4.7 s); actions copied from the rules
+     what happened: The index Lab.Accounts.IX_Accounts_Balance has 689 writes and 0 reads since it was created on 2026-12-04 10:17.
+     why it matters: Indexes that are not used for reads still incur write costs and consume space and maintenance time.
+     what to do: If it stays unread: DROP INDEX IX_Accounts_Balance ON Lab.Accounts; (script it out first).
+
+  #20 rule 9 Wait-stat shift: model, first answer (5.5 s)
+     what happened: Latch waits rose to 38 s per minute, mostly LATCH_EX and LATCH_SH.
+     why it matters: A jump in latch waits shows where the server is now spending its time.
+     what to do: Fix the linked findings first; this shift should follow.
+
+  #21 rule 8 Index hygiene: model, first answer (6.1 s); actions copied from the rules
+     what happened: The index Lab.GuidTable.PK_GuidTable has 89% logical fragmentation, increasing from 0.2% over 1,564 pages at 09:57 to 89.1% over 4,627 pages at 10:25.
+     why it matters: Fragmentation wastes space and causes large range scans to read more pages from disk, though it is rarely the reason a single query is slow.
+     what to do: ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD;  -- REORGANIZE is enough below ~30%
+                 For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range scans from disk; it is rarely why a single query is slow.
+
+  Summary
+    model answers accepted first time: 20/21 (95%)
+    accepted after one retry:          0/21
+    fell back to the template:         1/21
+    actions copied verbatim (T-SQL or risky): 12/21
+    contradictions in final output:    0
+    checker self-test: 84/84 deliberately wrong answers rejected
+    time: 126 s
+  result: PASS
