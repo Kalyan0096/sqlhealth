@@ -1,0 +1,986 @@
+{
+  "repository": "/home/runner/work/sqlhealth/sqlhealth/lab/results/repository.sqlite",
+  "window_start": "2026-12-04 07:56",
+  "window_end": "2026-12-04 08:27",
+  "snapshots": 32,
+  "findings": [
+    {
+      "key": "1:WideWorldImporters:42116",
+      "rule_id": 1,
+      "rule": "Plan regression",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:05",
+      "last_seen": "2026-12-04 08:30",
+      "object": "Lab.usp_TopNotes",
+      "objects": [
+        "Lab.Notes",
+        "Lab.usp_TopNotes"
+      ],
+      "title": "Lab.usp_TopNotes 1,321x slower per call since 2026-12-04 08:05 (same plan, more reads), about 359 s of extra elapsed time per hour",
+      "evidence": [
+        "Whole query, before vs after 2026-12-04 08:05: reads/exec 5 -> 1,809, ms/exec 0.1 -> 192.8, 776 executions after.",
+        "Plan 622 (existing plan). First ran in the 2026-12-04 08:05 interval: reads/exec 5 -> 1,809 (362x), ms/exec 0.1 -> 192.8, 776 execs; worse on reads."
+      ],
+      "recommendation": [
+        "Compare plan ? with plan 622 in Query Store (Regressed Queries report) to see what changed."
+      ],
+      "related": [
+        "7:WideWorldImporters:42116"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42116,
+        "causes": [],
+        "plans": [
+          622
+        ],
+        "good_plans": [],
+        "extra_s_per_hour": 358.86584103006527,
+        "tables": [
+          "Lab.Notes"
+        ]
+      }
+    },
+    {
+      "key": "1:WideWorldImporters:42110",
+      "rule_id": 1,
+      "rule": "Plan regression",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:15",
+      "last_seen": "2026-12-04 08:30",
+      "object": "Lab.usp_GetOrdersByCustomer",
+      "objects": [
+        "Lab.OrdersSkew",
+        "Lab.usp_GetOrdersByCustomer"
+      ],
+      "title": "Lab.usp_GetOrdersByCustomer 210x slower per call since 2026-12-04 08:15 (new plan shape), about 1,048 s of extra elapsed time per hour",
+      "evidence": [
+        "Whole query, before vs after 2026-12-04 08:15: reads/exec 99 -> 24,427, ms/exec 0.1 -> 24.1, 10,907 executions after.",
+        "Plan 842 (new shape: 1 scan / 0 seek, parallel; before: 0 scan / 2 seek). First ran in the 2026-12-04 08:15 interval: reads/exec 99 -> 29,652 (301x), ms/exec 0.1 -> 29.3, 8,979 execs; worse on reads, duration, cpu."
+      ],
+      "recommendation": [
+        "Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42110, @plan_id = 615; remove the force once the cause is fixed.",
+        "See the Parameter sniffing finding for the lasting fix."
+      ],
+      "related": [
+        "2:WideWorldImporters:42110",
+        "9:CPU:2026-12-04 08:16",
+        "9:Other IO:2026-12-04 08:17",
+        "9:Parallelism:2026-12-04 08:16"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42110,
+        "causes": [
+          "parameter_sensitive"
+        ],
+        "plans": [
+          842
+        ],
+        "good_plans": [
+          615
+        ],
+        "extra_s_per_hour": 1047.7913222949685,
+        "tables": [
+          "Lab.OrdersSkew"
+        ]
+      }
+    },
+    {
+      "key": "1:WideWorldImporters:42112",
+      "rule_id": 1,
+      "rule": "Plan regression",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:15",
+      "last_seen": "2026-12-04 08:30",
+      "object": "Lab.usp_EventsByType",
+      "objects": [
+        "Lab.Events",
+        "Lab.usp_EventsByType"
+      ],
+      "title": "Lab.usp_EventsByType 7.0x slower per call since 2026-12-04 08:15 (same plan shape, cost exploded), about 1,257 s of extra elapsed time per hour",
+      "evidence": [
+        "Whole query, before vs after 2026-12-04 08:15: reads/exec 2,778 -> 85,680, ms/exec 7.5 -> 52.2, 7,028 executions after.",
+        "Plan 846 (new shape: 1 scan / 0 seek, parallel; before: 1 scan / 0 seek). First ran in the 2026-12-04 08:15 interval: reads/exec 2,778 -> 8,102 (2.9x), ms/exec 7.5 -> 19.2, 5,142 execs; worse on cpu.",
+        "Plan 854 (same shape as plan 619). First ran in the 2026-12-04 08:15 interval: reads/exec 2 -> 956,801 (478,400x), ms/exec 0.0 -> 443.8, 582 execs; worse on reads, duration, cpu.",
+        "Same operators as the healthy plan but far more work per call: the estimates no longer match the data (the stale-statistics signature).",
+        "Cause: statistics on Lab.Events went stale at 2026-12-04 08:16."
+      ],
+      "recommendation": [
+        "Update statistics on Lab.Events (see the Stale statistics finding)."
+      ],
+      "related": [
+        "3:WideWorldImporters:Lab.Events",
+        "9:CPU:2026-12-04 08:16",
+        "9:Other IO:2026-12-04 08:17",
+        "9:Parallelism:2026-12-04 08:16"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42112,
+        "causes": [
+          "stale_stats"
+        ],
+        "plans": [
+          846,
+          854
+        ],
+        "good_plans": [
+          617,
+          619
+        ],
+        "extra_s_per_hour": 1256.9787894210933,
+        "tables": [
+          "Lab.Events"
+        ]
+      }
+    },
+    {
+      "key": "2:WideWorldImporters:42110",
+      "rule_id": 2,
+      "rule": "Parameter sniffing",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:15",
+      "last_seen": "2026-12-04 08:30",
+      "object": "Lab.usp_GetOrdersByCustomer",
+      "objects": [
+        "Lab.OrdersSkew",
+        "Lab.usp_GetOrdersByCustomer"
+      ],
+      "title": "Lab.usp_GetOrdersByCustomer now runs a plan compiled for an atypical @CustomerID value",
+      "evidence": [
+        "Plan 842 compiled at 2026-12-04 08:16:14 (1 scan / 0 seek, parallel) replaced plan 615 (0 scan / 2 seek).",
+        "No index, statistics or configuration change on Lab.OrdersSkew around that time, so the data and schema did not force the new plan.",
+        "The index the old plan used is still there (IX_OrdersSkew_Customer, PK__OrdersSk__C3905BAFC3015871).",
+        "The same query ran 99 reads/call on the old plan and 29,652 on the new one, for the same workload.",
+        "Symptom: the optimizer now asks for a covering index on Lab.OrdersSkew (Lab.OrdersSkew (CustomerID) INCLUDE (Amount, Notes), estimated impact 99%), though an index on CustomerID exists."
+      ],
+      "recommendation": [
+        "Now: EXEC sp_query_store_force_plan @query_id = 42110, @plan_id = 615;",
+        "Lasting fix, pick one: OPTIMIZE FOR (@param UNKNOWN) or a typical value; OPTION (RECOMPILE) if the call rate is low; or split the rare large values into their own procedure.",
+        "Database compatibility is 150; level 160 (SQL Server 2022) enables Parameter Sensitive Plan optimization, which keeps several plans per query."
+      ],
+      "related": [
+        "1:WideWorldImporters:42110"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42110,
+        "tables": [
+          "Lab.OrdersSkew"
+        ],
+        "plan": 842,
+        "good_plans": [
+          615
+        ]
+      }
+    },
+    {
+      "key": "7:WideWorldImporters:42116",
+      "rule_id": 7,
+      "rule": "tempdb spill",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:15",
+      "last_seen": "2026-12-04 08:30",
+      "object": "Lab.usp_TopNotes",
+      "objects": [
+        "Lab.Notes",
+        "Lab.usp_TopNotes"
+      ],
+      "title": "Lab.usp_TopNotes writes 17.0 MB to tempdb per call (Sort spilling past its memory grant), 298 calls since 2026-12-04 08:15",
+      "evidence": [
+        "Before 2026-12-04 08:15: 0.0 MB tempdb, 0.1 ms per call (937 calls). Since: 17.0 MB, 501.9 ms.",
+        "Memory actually used per call 8.4 MB against 17.0 MB written to tempdb: the grant was sized for far fewer rows.",
+        "Same plan 622 before and after, so the input grew, not the plan: the estimate behind the grant no longer matches what the query is asked for."
+      ],
+      "recommendation": [
+        "Fix the row estimate the grant is based on: TOP or predicates on local variables are guessed (TOP = 100 rows); pass them as parameters or add OPTION (RECOMPILE).",
+        "If the estimate can't be fixed, OPTION (MIN_GRANT_PERCENT = n) on this statement; memory grant feedback (compat 150+) helps only when sizes are stable."
+      ],
+      "related": [
+        "9:CPU:2026-12-04 08:16",
+        "9:Other IO:2026-12-04 08:17",
+        "9:Parallelism:2026-12-04 08:16",
+        "1:WideWorldImporters:42116"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42116,
+        "plans": [
+          622
+        ],
+        "tempdb_mb": 16.983221476510067,
+        "extra_s_per_hour": 598.1086059381003
+      }
+    },
+    {
+      "key": "3:WideWorldImporters:Lab.Events",
+      "rule_id": 3,
+      "rule": "Stale statistics",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Lab.Events",
+      "objects": [
+        "Lab.Events"
+      ],
+      "title": "Lab.Events: 300,000 changes since last update (2 stats objects); automatic updates are off",
+      "evidence": [
+        "IX_Events_Type: last updated 2026-12-04 07:55, modification_counter 0 -> 300,000 (threshold 22,361 for 500,000 rows), NORECOMPUTE",
+        "PK__Events__7944C87038A3035E: last updated 2026-12-04 07:55, modification_counter 0 -> 300,000 (threshold 22,361 for 500,000 rows), NORECOMPUTE",
+        "Table rows 200,000 -> 500,000 in the window.",
+        "Crossed the auto-update threshold at 2026-12-04 08:16.",
+        "Impact: Lab.usp_EventsByType regressed from 2026-12-04 08:15 (7.0x slower per call)."
+      ],
+      "recommendation": [
+        "UPDATE STATISTICS Lab.Events WITH FULLSCAN;  -- or a large SAMPLE on big tables",
+        "Running UPDATE STATISTICS without NORECOMPUTE also clears the flag, so automatic updates resume (PK__Events__7944C87038A3035E, IX_Events_Type)."
+      ],
+      "related": [
+        "1:WideWorldImporters:42112"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Lab.Events",
+        "stats": [
+          "PK__Events__7944C87038A3035E",
+          "IX_Events_Type"
+        ],
+        "norecompute": true,
+        "auto_off": false,
+        "first_sid": 21
+      }
+    },
+    {
+      "key": "4:WideWorldImporters:Sales.Orders:[CustomerID]:None:[OrderDate]",
+      "rule_id": 4,
+      "rule": "Missing index",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Sales.Orders",
+      "objects": [
+        "Sales.Orders"
+      ],
+      "title": "Sales.Orders (CustomerID) INCLUDE (OrderDate), estimated impact 99%; index FK_Sales_Orders_CustomerID on CustomerID was dropped at 2026-12-04 08:16",
+      "evidence": [
+        "sys.dm_db_missing_index_* first seen 2026-12-04 08:16: 5,844 seeks/scans would have used it (31,672/hour in the window), avg cost 0.63.",
+        "Schema change: FK_Sales_Orders_CustomerID (CustomerID) on Sales.Orders disappeared between snapshots, first missing at 2026-12-04 08:16."
+      ],
+      "recommendation": [
+        "CREATE INDEX FK_Sales_Orders_CustomerID ON Sales.Orders (CustomerID) INCLUDE (OrderDate);  -- recreates the dropped index, with the suggested INCLUDE",
+        "Test on a copy first; check write overhead on busy tables."
+      ],
+      "related": [
+        "1:WideWorldImporters:42113",
+        "11:WideWorldImporters:Sales.Orders"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Sales.Orders",
+        "lead": "CustomerID",
+        "covering": false,
+        "dropped": [
+          "FK_Sales_Orders_CustomerID"
+        ],
+        "impact": 99.37
+      }
+    },
+    {
+      "key": "10:server:None:max server memory (MB)",
+      "rule_id": 10,
+      "rule": "Configuration change",
+      "severity": "high",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:16",
+      "object": "config:max server memory (MB)",
+      "objects": [
+        "config:max server memory (MB)"
+      ],
+      "title": "max server memory (MB) changed from 2147483647 to 2048 (server has 4,916 MB)",
+      "evidence": [
+        "server setting max server memory (MB): 2147483647 -> 2048, first seen at 2026-12-04 08:16.",
+        "The buffer pool and memory grants now share 2,048 MB, 42% of the machine's RAM."
+      ],
+      "recommendation": [
+        "To undo: EXEC sp_configure 'max server memory (MB)', 2147483647; RECONFIGURE;",
+        "Typical setting: total RAM minus 10-20% (at least 4 GB) for the OS and other services.",
+        "Find who changed it (default trace / audit) and record the intended value."
+      ],
+      "related": [
+        "9:CPU:2026-12-04 08:16",
+        "9:Other IO:2026-12-04 08:17"
+      ],
+      "data": {
+        "name": "max server memory (MB)",
+        "scope": "server",
+        "db": null,
+        "old": "2147483647",
+        "new": "2048"
+      }
+    },
+    {
+      "key": "6:95:2026-12-04 08:17",
+      "rule_id": 6,
+      "rule": "Blocking",
+      "severity": "high",
+      "status": "new",
+      "active": false,
+      "first_seen": "2026-12-04 08:17",
+      "last_seen": "2026-12-04 08:18",
+      "object": "session 95",
+      "objects": [
+        "Lab.Stock",
+        "Lab.usp_TouchStock",
+        "wait:Lock"
+      ],
+      "title": "Session 95 blocked 3 sessions for up to 124 s (LCK_M_IX) while holding an open transaction on Lab.Stock",
+      "evidence": [
+        "Seen in 2 snapshots from 2026-12-04 08:17 to 2026-12-04 08:18; the longest wait means it started about 2026-12-04 08:16.",
+        "Head blocker 95: status running, 1 open transaction(s), command WAITFOR, wait WAITFOR, program 'SQLCMD', current statement: WAITFOR DELAY '?';",
+        "Blocked work: Lab.usp_TouchStock; waiting on OBJECT: 5:2011154210:0 = Lab.Stock.",
+        "Query Store Lock waits in those intervals: Lab.usp_TouchStock 534 s; query 42097 15 s"
+      ],
+      "recommendation": [
+        "The head session waited (WAITFOR) inside an open transaction. Find the caller ('SQLCMD') and make it commit or roll back before waiting on anything (user input, sleeps, remote calls).",
+        "Keep transactions short and avoid table-level lock hints (TABLOCKX) on hot tables."
+      ],
+      "related": [
+        "9:Lock:2026-12-04 08:19"
+      ],
+      "data": {
+        "head": 95,
+        "sessions": [
+          94,
+          96,
+          97
+        ],
+        "max_wait_ms": 123936,
+        "waits": [
+          "LCK_M_IX"
+        ]
+      }
+    },
+    {
+      "key": "9:Lock:2026-12-04 08:19",
+      "rule_id": 9,
+      "rule": "Wait-stat shift",
+      "severity": "high",
+      "status": "new",
+      "active": false,
+      "first_seen": "2026-12-04 08:19",
+      "last_seen": "2026-12-04 08:19",
+      "object": "wait:Lock",
+      "objects": [
+        "wait:Lock"
+      ],
+      "title": "Lock waits rose to 530 s per minute (baseline p95 5.1 s/min), mostly LCK_M_IX, LCK_M_IS, LCK_M_S",
+      "evidence": [
+        "Server wait counters diffed between snapshots: 1 interval(s) above 5x baseline from 2026-12-04 08:19 to 2026-12-04 08:19; total 539 s of extra waiting.",
+        "Matches blocking by session 95 (2026-12-04 08:17): lock waits are counted when each blocked request finally gets its lock."
+      ],
+      "recommendation": [
+        "See the linked Blocking finding."
+      ],
+      "related": [
+        "6:95:2026-12-04 08:17"
+      ],
+      "data": {}
+    },
+    {
+      "key": "1:WideWorldImporters:42113",
+      "rule_id": 1,
+      "rule": "Plan regression",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:15",
+      "last_seen": "2026-12-04 08:30",
+      "object": "Lab.usp_SalesOrdersByCustomer",
+      "objects": [
+        "Lab.usp_SalesOrdersByCustomer",
+        "Sales.Orders"
+      ],
+      "title": "Lab.usp_SalesOrdersByCustomer 41.6x slower per call since 2026-12-04 08:15 (new plan shape), about 153 s of extra elapsed time per hour",
+      "evidence": [
+        "Whole query, before vs after 2026-12-04 08:15: reads/exec 221 -> 611, ms/exec 0.1 -> 5.5, 7,073 executions after.",
+        "Plan 844 (new shape: 1 scan / 0 seek; before: 0 scan / 2 seek). First ran in the 2026-12-04 08:15 interval: reads/exec 221 -> 692 (3.1x), ms/exec 0.1 -> 6.7, 5,844 execs; worse on duration.",
+        "Cause: index FK_Sales_Orders_CustomerID (CustomerID) on Sales.Orders disappeared at 2026-12-04 08:16."
+      ],
+      "recommendation": [
+        "Recreate the dropped index (see the Missing index finding on Sales.Orders).",
+        "Stopgap: force the previous plan with EXEC sp_query_store_force_plan @query_id = 42113, @plan_id = 618; remove the force once the cause is fixed."
+      ],
+      "related": [
+        "4:WideWorldImporters:Sales.Orders:[CustomerID]:None:[OrderDate]",
+        "9:CPU:2026-12-04 08:16",
+        "9:Other IO:2026-12-04 08:17",
+        "9:Parallelism:2026-12-04 08:16",
+        "11:WideWorldImporters:Sales.Orders"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42113,
+        "causes": [
+          "index_dropped"
+        ],
+        "plans": [
+          844
+        ],
+        "good_plans": [
+          618
+        ],
+        "extra_s_per_hour": 153.0450232709768,
+        "tables": [
+          "Sales.Orders"
+        ]
+      }
+    },
+    {
+      "key": "5:WideWorldImporters:42340",
+      "rule_id": 5,
+      "rule": "Implicit conversion",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:15",
+      "last_seen": "2026-12-04 08:30",
+      "object": "query 42340 (select accountid, balance from lab.accounts where \u2026)",
+      "objects": [
+        "Lab.Accounts",
+        "Lab.Accounts.AccountCode",
+        "query 42340 (select accountid, balance from lab.accounts where \u2026)"
+      ],
+      "title": "query 42340 (select accountid, balance from lab.accounts where \u2026): Lab.Accounts.AccountCode is converted to nvarchar(20) on every row, so the index can't be seeked (577 reads/call)",
+      "evidence": [
+        "Plan warning PlanAffectingConvert (ConvertIssue=\"Seek Plan\") in plan(s) 855: CONVERT_IMPLICIT(nvarchar(20), AccountCode).",
+        "Parameters as the application declares them: @c nvarchar(?).",
+        "1,549 executions from 2026-12-04 08:15: 577 reads and 23.6 ms per call.",
+        "The same statement with @c varchar(?) (query 42111) costs 3 reads and 0.0 ms per call."
+      ],
+      "recommendation": [
+        "Send the parameter as the column's type (the column is not nvarchar(20)); in ADO.NET/ORMs that usually means DbType.AnsiString / varchar for varchar columns.",
+        "If AccountCode really needs Unicode, change the column to nvarchar instead, and rebuild its indexes."
+      ],
+      "related": [
+        "9:CPU:2026-12-04 08:16",
+        "9:Parallelism:2026-12-04 08:16",
+        "11:WideWorldImporters:Lab.Accounts"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "query_id": 42340,
+        "table": "Lab.Accounts",
+        "column": "AccountCode",
+        "extra_s_per_hour": 146.31514312452282
+      }
+    },
+    {
+      "key": "11:WideWorldImporters:Sales.Orders",
+      "rule_id": 11,
+      "rule": "Schema change / deploy",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:16",
+      "object": "Sales.Orders",
+      "objects": [
+        "Sales.Orders",
+        "Sales.Orders.FK_Sales_Orders_CustomerID"
+      ],
+      "title": "Sales.Orders index FK_Sales_Orders_CustomerID dropped at 2026-12-04 08:16",
+      "evidence": [
+        "altered: change time 2026-12-04 08:16, first seen in the snapshot at 2026-12-04 08:16.",
+        "index FK_Sales_Orders_CustomerID dropped (CustomerID): change time 2026-12-04 08:16, first seen in the snapshot at 2026-12-04 08:16."
+      ],
+      "recommendation": [
+        "See the linked findings: they start with this change."
+      ],
+      "related": [
+        "4:WideWorldImporters:Sales.Orders:[CustomerID]:None:[OrderDate]",
+        "1:WideWorldImporters:42113"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "object": "Sales.Orders",
+        "kinds": [
+          "index FK_Sales_Orders_CustomerID dropped"
+        ]
+      }
+    },
+    {
+      "key": "11:WideWorldImporters:Lab.Accounts",
+      "rule_id": 11,
+      "rule": "Schema change / deploy",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:16",
+      "object": "Lab.Accounts",
+      "objects": [
+        "Lab.Accounts",
+        "Lab.Accounts.IX_Accounts_Balance",
+        "Lab.Accounts.IX_Accounts_Code_Dup"
+      ],
+      "title": "Lab.Accounts index IX_Accounts_Code_Dup created; index IX_Accounts_Balance created at 2026-12-04 08:16",
+      "evidence": [
+        "altered: change time 2026-12-04 08:16, first seen in the snapshot at 2026-12-04 08:16.",
+        "index IX_Accounts_Code_Dup created (AccountCode): change time 2026-12-04 08:16, first seen in the snapshot at 2026-12-04 08:16.",
+        "index IX_Accounts_Balance created (Balance): change time 2026-12-04 08:16, first seen in the snapshot at 2026-12-04 08:16."
+      ],
+      "recommendation": [
+        "See the linked findings: they start with this change."
+      ],
+      "related": [
+        "5:WideWorldImporters:42340",
+        "8:dup:WideWorldImporters:Lab.Accounts:IX_Accounts_Code:IX_Accounts_Code_Dup",
+        "8:unused:WideWorldImporters:Lab.Accounts:IX_Accounts_Balance"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "object": "Lab.Accounts",
+        "kinds": [
+          "index IX_Accounts_Code_Dup created",
+          "index IX_Accounts_Balance created"
+        ]
+      }
+    },
+    {
+      "key": "11:WideWorldImporters:Lab.usp_RecentNotes",
+      "rule_id": 11,
+      "rule": "Schema change / deploy",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:16",
+      "object": "Lab.usp_RecentNotes",
+      "objects": [
+        "Lab.usp_RecentNotes"
+      ],
+      "title": "Deploy regressed Lab.usp_RecentNotes: code changed at 2026-12-04 08:16, 131x slower per call (about 83 s extra per hour)",
+      "evidence": [
+        "code changed: change time 2026-12-04 08:16, first seen in the snapshot at 2026-12-04 08:16.",
+        "Per call before vs after: reads 16 -> 798, ms 0.3 -> 39.7 (528 calls after).",
+        "Before: query 42121, plan 627: 1 scan / 1 seek, 16 reads per execution.",
+        "After: query 42342, plan 859: 1 scan / 0 seek, 798 reads per execution."
+      ],
+      "recommendation": [
+        "Roll back to the previous version, or compare the before/after plans above: a seek that became a scan usually means a predicate is no longer SARGable (a function or calculation on the column)."
+      ],
+      "related": [],
+      "data": {
+        "db": "WideWorldImporters",
+        "object": "Lab.usp_RecentNotes",
+        "kinds": [
+          "code changed"
+        ]
+      }
+    },
+    {
+      "key": "8:dup:WideWorldImporters:Lab.Accounts:IX_Accounts_Code:IX_Accounts_Code_Dup",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Lab.Accounts.IX_Accounts_Code_Dup",
+      "objects": [
+        "Lab.Accounts",
+        "Lab.Accounts.IX_Accounts_Code",
+        "Lab.Accounts.IX_Accounts_Code_Dup"
+      ],
+      "title": "Duplicate index on Lab.Accounts: IX_Accounts_Code (AccountCode) repeats IX_Accounts_Code_Dup (AccountCode)",
+      "evidence": [
+        "IX_Accounts_Code: keys (AccountCode), 5,502 reads, 4,771 writes since tracking began",
+        "IX_Accounts_Code_Dup: keys (AccountCode), 1,549 reads, 0 writes since tracking began; created 2026-12-04 08:16",
+        "Every write to the table maintains both; the optimizer needs only one."
+      ],
+      "recommendation": [
+        "DROP INDEX IX_Accounts_Code_Dup ON Lab.Accounts;  -- after checking its INCLUDE columns and that no query hints it by name"
+      ],
+      "related": [
+        "9:Other IO:2026-12-04 08:17",
+        "11:WideWorldImporters:Lab.Accounts"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Lab.Accounts",
+        "indexes": [
+          "IX_Accounts_Code",
+          "IX_Accounts_Code_Dup"
+        ],
+        "kind": "duplicate"
+      }
+    },
+    {
+      "key": "8:unused:WideWorldImporters:Lab.Accounts:IX_Accounts_Balance",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Lab.Accounts.IX_Accounts_Balance",
+      "objects": [
+        "Lab.Accounts",
+        "Lab.Accounts.IX_Accounts_Balance"
+      ],
+      "title": "Write-only index Lab.Accounts.IX_Accounts_Balance: 1,046 writes, 0 reads since it was created at 2026-12-04 08:16",
+      "evidence": [
+        "sys.dm_db_index_usage_stats: user_seeks/scans/lookups 0, user_updates 8 -> 1,046.",
+        "Usage counters restart with SQL Server; judge an index over a full business cycle (month-end, reports) before dropping it."
+      ],
+      "recommendation": [
+        "If it stays unread: DROP INDEX IX_Accounts_Balance ON Lab.Accounts; (script it out first)."
+      ],
+      "related": [
+        "9:Other IO:2026-12-04 08:17",
+        "11:WideWorldImporters:Lab.Accounts"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Lab.Accounts",
+        "indexes": [
+          "IX_Accounts_Balance"
+        ],
+        "kind": "unused"
+      }
+    },
+    {
+      "key": "9:CPU:2026-12-04 08:16",
+      "rule_id": 9,
+      "rule": "Wait-stat shift",
+      "severity": "medium",
+      "status": "new",
+      "active": false,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:26",
+      "object": "wait:CPU",
+      "objects": [
+        "wait:CPU"
+      ],
+      "title": "CPU waits rose to 35 s per minute (baseline p95 0.5 s/min), mostly SOS_SCHEDULER_YIELD",
+      "evidence": [
+        "Server wait counters diffed between snapshots: 11 interval(s) above 5x baseline from 2026-12-04 08:16 to 2026-12-04 08:26; total 300 s of extra waiting.",
+        "Starts with: Plan regression on Lab.usp_GetOrdersByCustomer; Plan regression on Lab.usp_EventsByType; Plan regression on Lab.usp_SalesOrdersByCustomer; Implicit conversion on query 42340 (select accountid, balance from lab.accounts where \u2026); tempdb spill on Lab.usp_TopNotes; Configuration change on config:max server memory (MB)"
+      ],
+      "recommendation": [
+        "Fix the linked findings first; this shift should follow."
+      ],
+      "related": [
+        "1:WideWorldImporters:42110",
+        "1:WideWorldImporters:42112",
+        "1:WideWorldImporters:42113",
+        "5:WideWorldImporters:42340",
+        "7:WideWorldImporters:42116",
+        "10:server:None:max server memory (MB)"
+      ],
+      "data": {}
+    },
+    {
+      "key": "9:Parallelism:2026-12-04 08:16",
+      "rule_id": 9,
+      "rule": "Wait-stat shift",
+      "severity": "medium",
+      "status": "new",
+      "active": false,
+      "first_seen": "2026-12-04 08:16",
+      "last_seen": "2026-12-04 08:26",
+      "object": "wait:Parallelism",
+      "objects": [
+        "wait:Parallelism"
+      ],
+      "title": "Parallelism waits rose to 54 s per minute (baseline p95 0.0 s/min), mostly CXSYNC_PORT, CXCONSUMER, CXPACKET",
+      "evidence": [
+        "Server wait counters diffed between snapshots: 11 interval(s) above 5x baseline from 2026-12-04 08:16 to 2026-12-04 08:26; total 479 s of extra waiting.",
+        "Starts with: Plan regression on Lab.usp_GetOrdersByCustomer; Plan regression on Lab.usp_EventsByType; Plan regression on Lab.usp_SalesOrdersByCustomer; Implicit conversion on query 42340 (select accountid, balance from lab.accounts where \u2026); tempdb spill on Lab.usp_TopNotes"
+      ],
+      "recommendation": [
+        "Fix the linked findings first; this shift should follow."
+      ],
+      "related": [
+        "1:WideWorldImporters:42110",
+        "1:WideWorldImporters:42112",
+        "1:WideWorldImporters:42113",
+        "5:WideWorldImporters:42340",
+        "7:WideWorldImporters:42116"
+      ],
+      "data": {}
+    },
+    {
+      "key": "8:frag:WideWorldImporters:Lab.GuidTable:PK_GuidTable",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "medium",
+      "status": "new",
+      "active": true,
+      "first_seen": "2026-12-04 08:19",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Lab.GuidTable.PK_GuidTable",
+      "objects": [
+        "Lab.GuidTable",
+        "Lab.GuidTable.PK_GuidTable"
+      ],
+      "title": "Fragmented index Lab.GuidTable.PK_GuidTable: 88% logical fragmentation over 4,618 pages",
+      "evidence": [
+        "dm_db_index_physical_stats (LIMITED): 0.2% / 1,563 pages at 2026-12-04 07:56 -> 87.6% / 4,618 pages at 2026-12-04 08:24.",
+        "Pages grew much faster than a sequential load would: page splits from inserts into the middle of the index (random keys such as NEWID())."
+      ],
+      "recommendation": [
+        "ALTER INDEX PK_GuidTable ON Lab.GuidTable REBUILD;  -- REORGANIZE is enough below ~30%",
+        "For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range scans from disk; it is rarely why a single query is slow."
+      ],
+      "related": [
+        "9:Other IO:2026-12-04 08:17"
+      ],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Lab.GuidTable",
+        "indexes": [
+          "PK_GuidTable"
+        ],
+        "kind": "fragmentation"
+      }
+    },
+    {
+      "key": "9:Other IO:2026-12-04 08:17",
+      "rule_id": 9,
+      "rule": "Wait-stat shift",
+      "severity": "low",
+      "status": "new",
+      "active": false,
+      "first_seen": "2026-12-04 08:17",
+      "last_seen": "2026-12-04 08:20",
+      "object": "wait:Other IO",
+      "objects": [
+        "wait:Other IO"
+      ],
+      "title": "Other IO waits rose to 6 s per minute (baseline p95 0.8 s/min), mostly IO_COMPLETION",
+      "evidence": [
+        "Server wait counters diffed between snapshots: 3 interval(s) above 5x baseline from 2026-12-04 08:17 to 2026-12-04 08:20; total 18 s of extra waiting.",
+        "Starts with: Plan regression on Lab.usp_GetOrdersByCustomer; Plan regression on Lab.usp_EventsByType; Plan regression on Lab.usp_SalesOrdersByCustomer; tempdb spill on Lab.usp_TopNotes; Index hygiene on Lab.Accounts.IX_Accounts_Code_Dup; Index hygiene on Lab.Accounts.IX_Accounts_Balance; Configuration change on config:max server memory (MB); Index hygiene on Lab.GuidTable.PK_GuidTable"
+      ],
+      "recommendation": [
+        "Fix the linked findings first; this shift should follow."
+      ],
+      "related": [
+        "1:WideWorldImporters:42110",
+        "1:WideWorldImporters:42112",
+        "1:WideWorldImporters:42113",
+        "7:WideWorldImporters:42116",
+        "8:dup:WideWorldImporters:Lab.Accounts:IX_Accounts_Code:IX_Accounts_Code_Dup",
+        "8:unused:WideWorldImporters:Lab.Accounts:IX_Accounts_Balance",
+        "8:frag:WideWorldImporters:Lab.GuidTable:PK_GuidTable",
+        "10:server:None:max server memory (MB)"
+      ],
+      "data": {}
+    },
+    {
+      "key": "4:WideWorldImporters:Lab.Events:[EventType]:None:[Payload]",
+      "rule_id": 4,
+      "rule": "Missing index",
+      "severity": "low",
+      "status": "standing",
+      "active": true,
+      "first_seen": "2026-12-04 07:56",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Lab.Events",
+      "objects": [
+        "Lab.Events"
+      ],
+      "title": "Covering index suggestion: Lab.Events (EventType) INCLUDE (Payload), estimated impact 99%",
+      "evidence": [
+        "sys.dm_db_missing_index_* first seen 2026-12-04 07:56: 24,282 seeks/scans would have used it (45,999/hour in the window), avg cost 3.34.",
+        "An index already leads on EventType: IX_Events_Type. The optimizer wants the extra columns included, or chose not to use it."
+      ],
+      "recommendation": [
+        "Check whether widening IX_Events_Type with INCLUDE (Payload) is worth the write cost; first look for a plan-choice problem (rule 2)."
+      ],
+      "related": [],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Lab.Events",
+        "lead": "EventType",
+        "covering": true,
+        "dropped": [],
+        "impact": 98.7
+      }
+    },
+    {
+      "key": "8:dup:WideWorldImporters:Sales.OrderLines:IX_Sales_OrderLines_AllocatedStockItems:IX_Sales_OrderLines_Perf_20160301_02",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "low",
+      "status": "standing",
+      "active": true,
+      "first_seen": "2026-12-04 07:56",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Sales.OrderLines.IX_Sales_OrderLines_AllocatedStockItems",
+      "objects": [
+        "Sales.OrderLines",
+        "Sales.OrderLines.IX_Sales_OrderLines_AllocatedStockItems",
+        "Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_02"
+      ],
+      "title": "Overlapping index on Sales.OrderLines: IX_Sales_OrderLines_AllocatedStockItems (StockItemID) is a left prefix of IX_Sales_OrderLines_Perf_20160301_02 (StockItemID, PickingCompletedWhen)",
+      "evidence": [
+        "IX_Sales_OrderLines_AllocatedStockItems: keys (StockItemID), 0 reads, 0 writes since tracking began",
+        "IX_Sales_OrderLines_Perf_20160301_02: keys (StockItemID,PickingCompletedWhen), 0 reads, 0 writes since tracking began",
+        "Every write to the table maintains both; the optimizer needs only one."
+      ],
+      "recommendation": [
+        "DROP INDEX IX_Sales_OrderLines_AllocatedStockItems ON Sales.OrderLines;  -- after checking its INCLUDE columns and that no query hints it by name"
+      ],
+      "related": [],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Sales.OrderLines",
+        "indexes": [
+          "IX_Sales_OrderLines_AllocatedStockItems",
+          "IX_Sales_OrderLines_Perf_20160301_02"
+        ],
+        "kind": "duplicate"
+      }
+    },
+    {
+      "key": "8:frag:WideWorldImporters:Sales.OrderLines:IX_Sales_OrderLines_Perf_20160301_01",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "low",
+      "status": "standing",
+      "active": true,
+      "first_seen": "2026-12-04 07:56",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_01",
+      "objects": [
+        "Sales.OrderLines",
+        "Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_01"
+      ],
+      "title": "Fragmented index Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_01: 62% logical fragmentation over 1,220 pages",
+      "evidence": [
+        "dm_db_index_physical_stats (LIMITED): 62.3% / 1,220 pages at 2026-12-04 07:56 -> 62.3% / 1,220 pages at 2026-12-04 08:24."
+      ],
+      "recommendation": [
+        "ALTER INDEX IX_Sales_OrderLines_Perf_20160301_01 ON Sales.OrderLines REBUILD;  -- REORGANIZE is enough below ~30%",
+        "For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range scans from disk; it is rarely why a single query is slow."
+      ],
+      "related": [],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Sales.OrderLines",
+        "indexes": [
+          "IX_Sales_OrderLines_Perf_20160301_01"
+        ],
+        "kind": "fragmentation"
+      }
+    },
+    {
+      "key": "8:frag:WideWorldImporters:Sales.OrderLines:IX_Sales_OrderLines_Perf_20160301_02",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "low",
+      "status": "standing",
+      "active": true,
+      "first_seen": "2026-12-04 07:56",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_02",
+      "objects": [
+        "Sales.OrderLines",
+        "Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_02"
+      ],
+      "title": "Fragmented index Sales.OrderLines.IX_Sales_OrderLines_Perf_20160301_02: 99% logical fragmentation over 1,240 pages",
+      "evidence": [
+        "dm_db_index_physical_stats (LIMITED): 98.8% / 1,240 pages at 2026-12-04 07:56 -> 98.8% / 1,240 pages at 2026-12-04 08:24."
+      ],
+      "recommendation": [
+        "ALTER INDEX IX_Sales_OrderLines_Perf_20160301_02 ON Sales.OrderLines REBUILD;  -- REORGANIZE is enough below ~30%",
+        "For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range scans from disk; it is rarely why a single query is slow."
+      ],
+      "related": [],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Sales.OrderLines",
+        "indexes": [
+          "IX_Sales_OrderLines_Perf_20160301_02"
+        ],
+        "kind": "fragmentation"
+      }
+    },
+    {
+      "key": "8:frag:WideWorldImporters:Sales.Invoices:PK_Sales_Invoices",
+      "rule_id": 8,
+      "rule": "Index hygiene",
+      "severity": "low",
+      "status": "standing",
+      "active": true,
+      "first_seen": "2026-12-04 07:56",
+      "last_seen": "2026-12-04 08:27",
+      "object": "Sales.Invoices.PK_Sales_Invoices",
+      "objects": [
+        "Sales.Invoices",
+        "Sales.Invoices.PK_Sales_Invoices"
+      ],
+      "title": "Fragmented index Sales.Invoices.PK_Sales_Invoices: 86% logical fragmentation over 11,357 pages",
+      "evidence": [
+        "dm_db_index_physical_stats (LIMITED): 85.6% / 11,357 pages at 2026-12-04 07:56 -> 85.6% / 11,357 pages at 2026-12-04 08:24."
+      ],
+      "recommendation": [
+        "ALTER INDEX PK_Sales_Invoices ON Sales.Invoices REBUILD;  -- REORGANIZE is enough below ~30%",
+        "For random GUID keys use NEWSEQUENTIALID() or a lower FILLFACTOR. Fragmentation mostly costs large range scans from disk; it is rarely why a single query is slow."
+      ],
+      "related": [],
+      "data": {
+        "db": "WideWorldImporters",
+        "table": "Sales.Invoices",
+        "indexes": [
+          "PK_Sales_Invoices"
+        ],
+        "kind": "fragmentation"
+      }
+    },
+    {
+      "key": "10:standing:cost threshold for parallelism",
+      "rule_id": 10,
+      "rule": "Configuration change",
+      "severity": "low",
+      "status": "standing",
+      "active": true,
+      "first_seen": "2026-12-04 07:56",
+      "last_seen": "2026-12-04 08:27",
+      "object": "config:cost threshold for parallelism",
+      "objects": [
+        "config:cost threshold for parallelism"
+      ],
+      "title": "cost threshold for parallelism is still the default 5, so cheap queries go parallel",
+      "evidence": [
+        "sys.configurations value_in_use = 5 for the whole window."
+      ],
+      "recommendation": [
+        "Start around 50 and tune from Query Store CXPACKET/CXCONSUMER waits."
+      ],
+      "related": [],
+      "data": {}
+    }
+  ]
+}

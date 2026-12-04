@@ -1,0 +1,50 @@
+Changed database context to 'WideWorldImporters'.
+--- 1. Server
+version edition
+------- -------
+16.0.4325.4 Developer Edition (64-bit)
+--- 2. Database settings (expect compat 150, query store ON, READ_WRITE)
+compatibility_level is_query_store_on actual_state_desc interval_length_minutes
+------------------- ----------------- ----------------- -----------------------
+150 1 READ_WRITE 5
+--- 3. Lab tables (expect 1,000,000 and 200,000 when healthy)
+t rows_
+- -----
+OrdersSkew 1000000
+Events 500000
+--- 4. Query Store has captured the workload procs (expect 4 rows with executions > 0)
+proc_name plans executions avg_ms avg_reads
+--------- ----- ---------- ------ ---------
+usp_EventsByType 4 26323 104.49 215280.1
+usp_GetOrdersByCustomer 2 41534 13.14 13233.1
+usp_RecentNotes 2 2425 17.87 363.4
+usp_RunWorkload 1 119037 .01 2.0
+usp_SalesOrdersByCustomer 2 26392 3.07 431.0
+usp_TopNotes 2 2470 139.95 1316.3
+usp_TouchAccount 2 4771 .22 10.0
+usp_TouchOrder 1 9308 .06 3.0
+usp_TouchStock 1 906 419.86 2.0
+--- 5. Runtime intervals captured (want 5+ for a 20-min baseline)
+intervals first_ last_
+--------- ------ -----
+7 2026-12-04 07:55:00.0000000 +00:00 2026-12-04 08:30:00.0000000 +00:00
+--- 6. Lock waits per proc from Query Store (f4 should show Lock wait time after injection)
+proc_name start_time lock_wait_ms
+--------- ---------- ------------
+usp_GetOrdersByCustomer 2026-12-04 08:15:00.0000000 +00:00 468
+usp_TouchStock 2026-12-04 08:15:00.0000000 +00:00 534037
+usp_GetOrdersByCustomer 2026-12-04 08:20:00.0000000 +00:00 410
+usp_GetOrdersByCustomer 2026-12-04 08:25:00.0000000 +00:00 75
+--- 7. Fault log
+id fault action at_utc
+-- ----- ------ ------
+1 f9_config_change inject 2026-12-04 08:16:14
+2 f1_missing_index inject 2026-12-04 08:16:14
+3 f2_param_sniffing inject 2026-12-04 08:16:14
+4 f3_stale_stats inject 2026-12-04 08:16:16
+5 f4_blocking inject 2026-12-04 08:16:17
+6 f5_implicit_conversion inject 2026-12-04 08:16:17
+7 f6_spill inject 2026-12-04 08:16:17
+8 f7_index_hygiene inject 2026-12-04 08:16:17
+9 f8_fragmentation inject 2026-12-04 08:16:18
+10 f10_deploy inject 2026-12-04 08:16:18
