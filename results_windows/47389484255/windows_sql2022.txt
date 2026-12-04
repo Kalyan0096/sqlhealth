@@ -1,0 +1,224 @@
+
+=== 17:44:53 Environment
+Python 3.12.10
+pymssql 2.3.4 | Windows-2025Server-10.0.26100-SP0
+sqlcmd: C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\SQLCMD.EXE
+sysadmin version
+-------- -------
+1 Microsoft SQL Server 2022 (RTM) - 16.0.1000.6 (X64) 
+	Oct  8 2022 05:58:25 
+	Copyright (C) 2022 Microsoft Corporation
+	Developer Edition (64-bit) on Windows Server 2025 Datacenter 10.0 <X64> (Build 26100: ) (Hypervisor)
+
+
+=== 17:44:53 TCP/IP on port 1433 (Developer and Express editions ship with it off; pymssql needs TCP)
+TCP/IP already listening on 1433
+
+=== 17:44:53 Test database (Query Store on) and workload
+Changed database context to 'PilotDb'.
+
+=== 17:44:56 README step 1: precheck.sql
+product_version major_version edition supported authentication
+--------------- ------------- ------- --------- --------------
+16.0.1000.6 16 Developer Edition (64-bit) OK OK (mixed mode)
+database_name compatibility_level is_read_only query_store size_mb max_mb capture_mode interval_min pilot_status
+------------- ------------------- ------------ ----------- ------- ------ ------------ ------------ ------------
+PilotDb 160 0 READ_WRITE 0 1000 ALL 1 ready
+
+=== 17:44:57 README step 2: create the login (PowerShell loop as in the guide)
+Changed database context to 'master'.
+Changed database context to 'PilotDb'.
+Changed database context to 'PilotDb'.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+Warning: Null value is eliminated by an aggregate or other SET operation.
+scope name as_sa as_collector result widened err
+----- ---- ----- ------------ ------ ------- ---
+database query_store_query 7 7 OK NULL NULL
+database query_store_plan 8 8 OK NULL NULL
+database query_store_runtime_stats 5 5 OK NULL NULL
+database query_store_wait_stats 10 10 OK NULL NULL
+database dm_db_partition_stats 185 185 OK NULL NULL
+database stats_meta (STATS_DATE) 1 1 OK NULL NULL
+database sysindexes.rowmodctr 68 68 OK NULL NULL
+database objects (OBJECT_DEFINITION) 1 1 OK NULL NULL
+database dm_db_index_physical_stats 8 8 OK NULL NULL
+server dm_db_index_usage_stats 2 2 OK NULL NULL
+server dm_db_missing_index_details 0 0 OK NULL NULL
+server dm_os_wait_stats 1335 1335 OK NULL NULL
+server dm_exec_sessions 73 73 OK NULL NULL
+server dm_exec_connections 2 2 OK NULL NULL
+scope permission_name state_desc
+----- --------------- ----------
+db:PilotDb DELETE ON dbo DENY
+db:PilotDb EXECUTE ON dbo DENY
+db:PilotDb INSERT ON dbo DENY
+db:PilotDb SELECT ON dbo DENY
+db:PilotDb UPDATE ON dbo DENY
+db:PilotDb CONNECT GRANT
+db:PilotDb VIEW DATABASE PERFORMANCE STATE GRANT
+db:PilotDb VIEW DEFINITION GRANT
+server CONNECT SQL GRANT
+server VIEW SERVER PERFORMANCE STATE GRANT
+
+=== 17:44:57 README step 4: pilot.env (written with a BOM, as Notepad on Windows PowerShell 5 does) and check
+Pilot folder: D:\a\sqlhealth\sqlhealth\pilot_data
+Server 127.0.0.1:1433, login shi_collector, databases PilotDb, metadata every 5 min
+
+1. Egress self-test (no connection other than SQL Server is possible)
+Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 19 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+
+2. Permission probe (proves the login cannot read or change data; runs every listed query once)
+Collector probe  version=0.8.1  utc=2026-12-04 17:44:58
+login=shi_collector  server=16.0.1000.6
+
+--- 1. Privilege guard (every flag must be 0)
+  is_sysadmin          0
+  has_control_server   0
+  is_db_owner          0
+  is_db_datareader     0
+  is_db_datawriter     0
+  has_db_select        0
+
+--- 2. Effective permissions in [PilotDb]
+  server    CONNECT SQL
+  server    VIEW ANY DATABASE
+  server    VIEW SERVER PERFORMANCE STATE
+  database  CONNECT
+  database  VIEW ANY COLUMN ENCRYPTION KEY DEFINITION
+  database  VIEW ANY COLUMN MASTER KEY DEFINITION
+  database  VIEW DATABASE PERFORMANCE STATE
+  database  VIEW SECURITY DEFINITION
+  database  VIEW PERFORMANCE DEFINITION
+  database  VIEW DEFINITION
+
+--- 3. Data access in [PilotDb] (every column must be 0)
+  objects checked: 2   flagged by HAS_PERMS_BY_NAME: 0
+  SELECT TOP (0) FROM dbo.Orders: denied as expected ((229, b"The SELECT permission was denied on the object 'Orders', database 'PilotDb', schema 'dbo'.)
+
+--- 4. Manifest queries as this login
+  query                database             status            rows  note
+  server_info          (server)             ok                   1  
+  wait_stats           (server)             ok                 110  cumulative since restart; M5 diffs consecutive snapshots
+  server_config        (server)             ok                  95  
+  blocking             (server)             ok                   0  
+  db_info              PilotDb              ok                   1  
+  db_scoped_config     PilotDb              ok                  34  
+  indexes              PilotDb              ok                   2  index list + cumulative usage; an index vanishing between snapshots is a DDL signal
+  partition_stats      PilotDb              ok                   2  
+  missing_indexes      PilotDb              ok                   0  
+  stats_meta           PilotDb              ok                   2  last_updated non-null 1/2, modification_counter non-null 2/2
+  stats_props_probe    PilotDb              ok                   0  expected empty or denied for a read-only login
+  objects              PilotDb              ok                   2  names, dates and a code hash only; definitions are never stored
+  index_frag           PilotDb              ok                   2  LIMITED mode; every 15 min by default
+  qs_intervals         PilotDb              ok                   1  
+  qs_queries           PilotDb              ok                  50  
+  qs_plans             PilotDb              ok                  51  plan XML is parsed in memory and discarded; only its shape is stored
+  qs_runtime_stats     PilotDb              ok                  48  one row per plan per interval: M5 compares intervals, never blended averages
+  qs_wait_stats        PilotDb              ok                  28  
+
+RESULT: PASS
+
+CHECK: PASS  (details: D:\a\sqlhealth\sqlhealth\pilot_data\probe.txt)
+Next: python -m pilot collect
+
+=== 17:44:59 README step 5: collect in the background, change the schema at minute 3, stop at minute 8
+Changed database context to 'PilotDb'.
+dropped IX_Orders_Customer, created IX_Orders_Amount + IX_Orders_Amount_Dup
+Stop requested (D:\a\sqlhealth\sqlhealth\pilot_data\STOP); the collector exits within a few seconds.
+Collecting every 60 s for up to 7 days or 2,000 MB into D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+Stop any time: python -m pilot stop  (or Ctrl+C). Log: D:\a\sqlhealth\sqlhealth\pilot_data\collector.log
+17:44:59 snapshot 1: 18 ok, 0 failed, repository 0.2 MB
+17:46:00 snapshot 2: 13 ok, 0 failed, repository 0.3 MB
+17:47:00 snapshot 3: 13 ok, 0 failed, repository 0.3 MB
+17:48:00 snapshot 4: 13 ok, 0 failed, repository 0.3 MB
+17:49:01 snapshot 5: 13 ok, 0 failed, repository 0.4 MB
+17:50:01 snapshot 6: 17 ok, 0 failed, repository 0.4 MB
+17:51:01 snapshot 7: 13 ok, 0 failed, repository 0.5 MB
+17:52:02 snapshot 8: 13 ok, 0 failed, repository 0.6 MB
+stop file seen; exiting
+collector stopped. Check: python -m pilot status
+Repository D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite: 0.6 MB, 8 snapshots from 2026-12-04 17:44 to 2026-12-04 17:52 UTC
+Last snapshot 1 min ago (snapshots arriving)
+Growth: too early to project (needs an hour of snapshots)
+Failed queries in the last hour: none
+Largest tables (rows per collection):
+  wait_stats                 117 rows per collection,         939 in total
+  server_config               95 rows per collection,         760 in total
+  db_scoped_config            34 rows per collection,         272 in total
+  qs_runtime_stats            30 rows per collection,         240 in total
+  qs_plans                    23 rows per collection,         183 in total
+  qs_queries                  22 rows per collection,         180 in total
+
+=== 17:53:00 README step 6: report
+Analysing D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite (0.6 MB)
+  5 findings (4 new, 1 standing) -> D:\a\sqlhealth\sqlhealth\pilot_data\report_20261204_175300\report.html
+Trust evidence
+Privacy scan: D:\a\sqlhealth\sqlhealth\pilot_data\repository.sqlite
+  field check: 26,877 values in 24 classified tables (audit 9, config 25, enum 3,251, hex 566, ident 1,241, json 4, number 17,982, ops 183, setting 1,792, sql 180, time 1,258, version 386)
+  result: PASS (0 field finding(s), 0 canary hit(s))
+Audit log: 9 entries, 2026-12-04 17:44:59 to 2026-12-04 17:52:02 UTC
+  chain: intact, last hash 361700df5072668c5e41decbf8e00d282d0505ff62884d45e744d6976ec1ba81
+  events: collector_start 1, snapshot 8
+  server endpoints contacted: 127.0.0.1:1433
+  statements sent: 218 (blocking 8, db_info 8, db_scoped_config 8, index_frag 1, indexes 2, missing_indexes 8, objects 2, partition_stats 2, privilege_guard 8, qs_intervals 8, qs_plans 8, qs_queries 8, qs_runtime_stats 8, qs_wait_stats 8, server_config 8, server_info 8, session_setup 8, stats_meta 2, stats_props_probe 8, use 81, version_query 8, wait_stats 8)
+  statements not in the manifest: 0
+  manifest fingerprint matches this collector's manifest.py: yes
+  privilege guard failures: 0
+  result: PASS
+Egress self-test
+
+--- 1. Static check: network imports in the shipped code
+  collector/egress.py          import socket       allowed: this guard wraps socket.connect / getaddrinfo
+  collector/snapshot.py        import pymssql      allowed: the SQL Server driver: the one permitted connection
+  2 network import(s) in 19 source files; all allowed
+  runtime dependencies (collector/requirements.txt): pymssql==2.3.4
+
+--- 2. Runtime guard: outside connections refused
+  allowed endpoint: 127.0.0.1:1433
+  1.1.1.1:443                      blocked before any packet was sent
+  8.8.8.8:53                       blocked before any packet was sent
+  2606:4700:4700::1111:443         blocked before any packet was sent
+  lookup example.com               blocked before any packet was sent
+  result: PASS
+  Least privilege                PASS
+  Only listed statements         PASS
+  Audit log intact               PASS
+  No literals or values stored   PASS
+  No egress                      PASS
+  trust pack: PASS
+
+Bundle: D:\a\sqlhealth\sqlhealth\pilot_data\pilot_bundle_20261204_175300.zip
+Please fill in findings_review.csv (one row per finding) before sending the bundle.
+  Least privilege                PASS
+  Only listed statements         PASS
+  Audit log intact               PASS
+  No literals or values stored   PASS
+  No egress                      PASS
+  trust pack: PASS
+
+5 findings, 0 reviewed
+
+=== 17:53:01 README step 7: remove the login
+dropped user shi_collector in PilotDb
+dropped login shi_collector
+result
+------
+REMOVED
+check fails after removal, as expected
+
+=== 17:53:01 Result
+WINDOWS PILOT TEST (SQL Server 2022): PASS
