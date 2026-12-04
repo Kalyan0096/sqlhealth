@@ -27,6 +27,11 @@ export SHI_SERVER=127.0.0.1 SHI_PORT=1433 SHI_USER=shi_collector SHI_PASSWORD="$
 
 step "3. Workload for $((BASELINE + FAULT)) min (baseline $BASELINE, faults $FAULT) + collector every 60 s"
 ./workload.sh 4 $((BASELINE + FAULT))
+# Fail fast if the workload died at start (a broken lab would waste the whole 35-min run).
+sleep 30
+if grep -l "^Msg " logs/workload_*.log; then
+  echo "!! workload sessions failed at start:"; tail -n 5 logs/workload_*.log; exit 1
+fi
 (cd .. && exec $PY -m collector.snapshot loop --repo "$REPO_DB" --label lab --every 60 \
    --max-minutes $((BASELINE + FAULT + 20)) --stop-file "$STOP_FILE") > logs/collector.log 2>&1 &
 COLLECTOR_PID=$!

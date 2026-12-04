@@ -6,6 +6,7 @@ results/, the real-data Gate 2 check runs too.
 import datetime as dt
 import glob
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -339,6 +340,7 @@ LAB = sorted(glob.glob("results/*/repository.sqlite"))
 LAB_DEFECT_RUNS = {
     "47275345812": "Phase 2 lab defects: f4 table lock stalled the workload (f2 starved), "
                    "TopNotes spilled in the baseline (f6), sequential GUID baseline never split (f8)",
+    "47281473945": "missing GO after usp_TouchStock: Lab.Switches never created, workload died at start",
 }
 
 
@@ -350,3 +352,24 @@ def test_gate2_on_lab_runs(path):
     if any(run in path for run in LAB_DEFECT_RUNS):
         pytest.xfail(LAB_DEFECT_RUNS[next(r for r in LAB_DEFECT_RUNS if r in path)])
     assert score.score(path, out=lambda *_: None)
+
+
+# ------------------------------------------------------------------ lab SQL sanity
+LAB_SQL = sorted(Path(__file__).resolve().parents[2].glob("lab/sql/**/*.sql"))
+
+
+@pytest.mark.parametrize("path", LAB_SQL, ids=lambda p: p.name)
+def test_lab_sql_one_module_per_batch(path):
+    """CREATE PROCEDURE/FUNCTION/VIEW/TRIGGER must be alone in its batch: without a GO after
+    it, everything up to the next GO becomes part of the module (Phase 2: Lab.Switches ended
+    up inside usp_TouchStock and the workload died at start)."""
+    import re
+    batches = re.split(r"(?im)^\s*GO\s*$", path.read_text())
+    create = re.compile(r"(?im)^\s*CREATE\s+(OR\s+ALTER\s+)?(PROC|PROCEDURE|FUNCTION|VIEW|TRIGGER)\b")
+    for i, b in enumerate(batches):
+        code = re.sub(r"--[^\n]*", "", b)
+        if create.search(code):
+            later = re.split(r"(?i)\bAS\b", code, maxsplit=1)[1] if re.search(r"(?i)\bAS\b", code) else ""
+            assert not re.search(r"(?im)^\s*CREATE\s+(TABLE|INDEX|SCHEMA)\b", later), \
+                f"{path.name} batch {i}: a module swallows a CREATE TABLE/INDEX; add GO after the module"
+            assert len(create.findall(code)) == 1, f"{path.name} batch {i}: two modules in one batch"

@@ -80,6 +80,7 @@ GO
 CREATE OR ALTER PROCEDURE Lab.usp_TouchStock @StockID int AS
 SET NOCOUNT ON;
 UPDATE Lab.Stock SET Qty = Qty WHERE StockID = @StockID;
+GO
 -- Switches let a fault change what the workload sends, the way an app release would.
 CREATE TABLE Lab.Switches (name varchar(40) PRIMARY KEY, value int NOT NULL);
 INSERT Lab.Switches VALUES ('f5_implicit_conversion', 0), ('f6_spill', 0);
